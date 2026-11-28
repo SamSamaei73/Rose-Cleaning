@@ -90,8 +90,8 @@ function HeaderFrame({ session }: { session: Session | null }) {
             className="header-login"
             href={
               session
-                ? session.role === "staff"
-                  ? "/staff"
+                ? session.role !== "customer"
+                  ? "/admin"
                   : "/dashboard"
                 : customerEntryHref(false)
             }

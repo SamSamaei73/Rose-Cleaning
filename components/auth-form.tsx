@@ -103,7 +103,11 @@ export function AuthForm({
           <div className="auth-brand">
             <Brand compact />
           </div>
-          <h1>{c.title}</h1>
+          <h1>
+            {next.startsWith("/admin") && kind === "login"
+              ? "Staff login"
+              : c.title}
+          </h1>
           {c.subtitle && <p className="auth-subtitle">{c.subtitle}</p>}
           {demo && (
             <div className="notice auth-notice">

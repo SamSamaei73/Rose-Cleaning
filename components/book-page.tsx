@@ -35,6 +35,7 @@ export async function BookPage({ service }: { service?: string }) {
           ? service
           : undefined
       }
+      customer={session?.user}
       addresses={session ? await getAddresses(session) : []}
     />
   );

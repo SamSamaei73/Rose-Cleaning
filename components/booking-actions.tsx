@@ -26,6 +26,9 @@ export function BookingActions({
   const busy = submitting || refreshing;
   const router = useRouter();
   const active = [
+    "pending_review",
+    "contacting_customer",
+    "awaiting_customer",
     "pending",
     "pending_confirmation",
     "alternative_proposed",
@@ -37,8 +40,41 @@ export function BookingActions({
       <Message error={error} message={message} />
       <CleaningLoader active={busy} label="Updating this request…" />
       <div className="actions">
+        {staff && booking.status === "confirmed" && (
+          <ActionButton
+            path={`bookings/${booking.id}/action`}
+            body={{ ...base, action: "start" }}
+            className="btn"
+          >
+            Start cleaning
+          </ActionButton>
+        )}
+        {staff && booking.status === "contacting_customer" && (
+          <ActionButton
+            path={`bookings/${booking.id}/action`}
+            body={{ ...base, action: "await_response" }}
+          >
+            Wait for customer response
+          </ActionButton>
+        )}
         {staff &&
-          ["pending", "pending_confirmation"].includes(booking.status) && (
+          booking.status === "awaiting_customer" &&
+          !booking.proposal && (
+            <ActionButton
+              path={`bookings/${booking.id}/action`}
+              body={{ ...base, action: "resume_review" }}
+            >
+              Resume review
+            </ActionButton>
+          )}
+
+        {staff &&
+          [
+            "pending",
+            "pending_confirmation",
+            "pending_review",
+            "contacting_customer",
+          ].includes(booking.status) && (
             <ActionButton
               path={`bookings/${booking.id}/action`}
               body={{ ...base, action: "confirm" }}
@@ -56,9 +92,14 @@ export function BookingActions({
           </button>
         )}
         {staff &&
-          ["pending", "pending_confirmation", "alternative_proposed"].includes(
-            booking.status,
-          ) && (
+          [
+            "pending",
+            "pending_confirmation",
+            "pending_review",
+            "contacting_customer",
+            "awaiting_customer",
+            "alternative_proposed",
+          ].includes(booking.status) && (
             <ActionButton
               path={`bookings/${booking.id}/action`}
               body={{ ...base, action: "reject" }}
@@ -67,7 +108,7 @@ export function BookingActions({
               Reject request
             </ActionButton>
           )}
-        {staff && booking.status === "confirmed" && (
+        {staff && booking.status === "in_progress" && (
           <ActionButton
             path={`bookings/${booking.id}/action`}
             body={{ ...base, action: "complete" }}
@@ -76,16 +117,20 @@ export function BookingActions({
             Mark completed
           </ActionButton>
         )}
-        {!staff && booking.status === "alternative_proposed" && (
-          <ActionButton
-            path={`bookings/${booking.id}/action`}
-            body={{ ...base, action: "accept" }}
-            className="btn"
-            confirmMessage={`Accept the proposed time and complete total of ${money(booking.proposal!.quote.totalPence)}? Capacity will be checked again.`}
-          >
-            Accept proposed arrangement
-          </ActionButton>
-        )}
+        {!staff &&
+          ["alternative_proposed", "awaiting_customer"].includes(
+            booking.status,
+          ) &&
+          booking.proposal && (
+            <ActionButton
+              path={`bookings/${booking.id}/action`}
+              body={{ ...base, action: "accept" }}
+              className="btn"
+              confirmMessage={`Accept the proposed time and complete total of ${money(booking.proposal!.quote.totalPence)}? Capacity will be checked again.`}
+            >
+              Accept proposed arrangement
+            </ActionButton>
+          )}
         {active && (
           <ActionButton
             path={`bookings/${booking.id}/action`}
@@ -107,6 +152,44 @@ export function BookingActions({
           alternative here for you to review.
         </p>
       )}
+      {staff &&
+        [
+          "pending",
+          "pending_confirmation",
+          "pending_review",
+          "contacting_customer",
+        ].includes(booking.status) && (
+          <form
+            className="stack"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              try {
+                await api(`bookings/${booking.id}/action`, {
+                  ...base,
+                  action: "contact",
+                  message: new FormData(e.currentTarget).get("message"),
+                });
+                startRefresh(() => router.refresh());
+              } catch (e) {
+                setError((e as Error).message);
+              }
+            }}
+          >
+            <label>
+              Customer-visible contact attempt
+              <input
+                name="message"
+                required
+                minLength={5}
+                maxLength={1000}
+                placeholder="Called to discuss your request; awaiting a reply."
+              />
+            </label>
+            <button className="btn secondary" disabled={busy}>
+              Record contact attempt
+            </button>
+          </form>
+        )}
       {staff && proposing && (
         <form
           className="card stack"
@@ -124,6 +207,8 @@ export function BookingActions({
                   date: form.get("date"),
                   windowId: form.get("window"),
                   totalPence: Math.round(Number(form.get("price")) * 100),
+                  durationMinutes: Number(form.get("duration")),
+                  teamSize: Number(form.get("teamSize")),
                   message: form.get("message"),
                 },
               });
@@ -204,6 +289,7 @@ export function BookingActions({
               maxLength={1000}
             />
           </div>
+          <div className="grid-2"><label>Agreed duration (minutes)<input name="duration" type="number" min={15} max={720} required defaultValue={booking.quote.durationMinutes || undefined} /></label><label>Required cleaners<input name="teamSize" type="number" min={1} max={10} required defaultValue={booking.quote.teamSize} /></label></div>
           <label className="check-label">
             <input type="checkbox" required />
             <span>

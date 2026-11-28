@@ -1,3 +1,4 @@
+import { SupportWidget } from "@/components/support-widget";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import localFont from "next/font/local";
@@ -93,6 +94,7 @@ export default function RootLayout({
               </Suspense>
             </main>
             <Footer />
+            {!isDemo() && <SupportWidget />}
           </div>
         </NavigationProvider>
       </body>

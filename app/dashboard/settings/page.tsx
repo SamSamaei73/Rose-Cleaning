@@ -34,6 +34,13 @@ export default async function Settings() {
           <p>Keep your details up to date, so we can take care of the rest.</p>
         </div>
       </div>
+      <section className="card">
+        <h2 style={{ fontSize: 22 }}>Account activity</h2>
+        <p>
+          Customer reliability score: unconfigured. Rose has not defined scoring
+          criteria.
+        </p>
+      </section>
       <AccountSettings
         profile={s.user}
         addresses={await getAddresses(s)}

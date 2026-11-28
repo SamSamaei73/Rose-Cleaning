@@ -61,7 +61,7 @@ export function QuoteSummary({
             <div className="quote-total">
               <span className="small">
                 {quote.kind === "demo"
-                  ? "Demonstration total"
+                  ? "Sample pricing total"
                   : quote.kind === "approved"
                     ? "Complete quotation total"
                     : "Your price"}
