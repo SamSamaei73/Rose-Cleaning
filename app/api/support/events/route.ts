@@ -11,15 +11,41 @@ export async function GET(request: Request) {
     let close = () => {};
     const stream = new ReadableStream({
       start(controller) {
-        const encoder = new TextEncoder(); let closed = false;
-        const send = (text: string) => { if (!closed) controller.enqueue(encoder.encode(text)); };
+        const encoder = new TextEncoder();
+        let closed = false;
+        const send = (text: string) => {
+          if (!closed) controller.enqueue(encoder.encode(text));
+        };
         const timeout = setTimeout(() => close(), 25000);
-        close = () => { if (closed) return; closed = true; clearTimeout(timeout); void db.removeChannel(channel); controller.close(); };
-        channel.on("broadcast", { event: "message" }, () => send("event: refresh\ndata: {}\n\n")).subscribe(status => { if (status === "SUBSCRIBED") send("event: ready\ndata: {}\n\n"); });
+        close = () => {
+          if (closed) return;
+          closed = true;
+          clearTimeout(timeout);
+          void db.removeChannel(channel);
+          controller.close();
+        };
+        channel
+          .on("broadcast", { event: "message" }, () =>
+            send("event: refresh\ndata: {}\n\n"),
+          )
+          .subscribe((status) => {
+            if (status === "SUBSCRIBED") send("event: ready\ndata: {}\n\n");
+          });
         request.signal.addEventListener("abort", close, { once: true });
         send("retry: 1500\n\n");
-      }, cancel() { close(); },
+      },
+      cancel() {
+        close();
+      },
     });
-    return new Response(stream, { headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-store", "X-Accel-Buffering": "no" } });
-  } catch (error) { return fail(error); }
+    return new Response(stream, {
+      headers: {
+        "Content-Type": "text/event-stream",
+        "Cache-Control": "no-store",
+        "X-Accel-Buffering": "no",
+      },
+    });
+  } catch (error) {
+    return fail(error);
+  }
 }

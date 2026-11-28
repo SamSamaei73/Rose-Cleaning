@@ -59,10 +59,19 @@ export async function authenticate(request: Request, body: unknown) {
           ? "Please verify your email before logging in."
           : "We could not sign you in. Check your email and password.",
       );
-    const { data: member } = await db.from("staff_members").select("role,must_change_password,disabled_at").eq("user_id", data.user!.id).maybeSingle();
-    if (target.startsWith("/admin") && (!member || member.disabled_at)) { await db.auth.signOut({ scope: "local" }); throw new AppError("This account does not have staff access.", 403); }
+    const { data: member } = await db
+      .from("staff_members")
+      .select("role,must_change_password,disabled_at")
+      .eq("user_id", data.user!.id)
+      .maybeSingle();
+    if (target.startsWith("/admin") && (!member || member.disabled_at)) {
+      await db.auth.signOut({ scope: "local" });
+      throw new AppError("This account does not have staff access.", 403);
+    }
     const session = await getSession();
-    return { redirect: session ? await customerDestination(session, target) : target };
+    return {
+      redirect: session ? await customerDestination(session, target) : target,
+    };
   }
   if (input.action === "signup") {
     const { data, error } = await db.auth.signUp({
@@ -134,7 +143,13 @@ export async function authenticate(request: Request, body: unknown) {
     throw new AppError(
       "Unable to update your password. Request a new reset link and try again.",
     );
-  const { error: staffError } = await supabaseAdmin().from("staff_members").update({ must_change_password: false }).eq("user_id", user.id);
-  if (staffError) throw new AppError("Password saved, but account access could not be refreshed. Please try again.");
+  const { error: staffError } = await supabaseAdmin()
+    .from("staff_members")
+    .update({ must_change_password: false })
+    .eq("user_id", user.id);
+  if (staffError)
+    throw new AppError(
+      "Password saved, but account access could not be refreshed. Please try again.",
+    );
   return { message: "Your password has been updated.", redirect: target };
 }

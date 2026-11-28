@@ -1,4 +1,6 @@
 import "server-only";
+import { headers } from "next/headers";
+import { safeDestination } from "./onboarding";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import type { Session } from "../types";
@@ -31,7 +33,14 @@ export const getSession = cache(async (): Promise<Session | null> => {
   ]);
   if (profileError || staffError)
     throw new Error("Unable to load your account. Please try again.");
-  return { user: { ...profile, email: user.email ?? profile.email }, role: staff && !staff.disabled_at ? staff.role : "customer", mustChangePassword: Boolean(staff && !staff.disabled_at && staff.must_change_password), demo: false };
+  return {
+    user: { ...profile, email: user.email ?? profile.email },
+    role: staff && !staff.disabled_at ? staff.role : "customer",
+    mustChangePassword: Boolean(
+      staff && !staff.disabled_at && staff.must_change_password,
+    ),
+    demo: false,
+  };
 });
 export async function requireSession(staff = false) {
   const session = await getSession();
@@ -43,7 +52,14 @@ export async function requireSession(staff = false) {
 export async function requirePageSession(staff = false) {
   if (!isDemo() && !isConfigured()) redirect("/login");
   const session = await getSession();
-  if (!session) redirect(staff ? "/admin/login" : "/login?next=/dashboard");
+  if (!session) {
+    const next = safeDestination(
+      (await headers()).get("x-rose-path") || undefined,
+    );
+    redirect(
+      staff ? "/admin/login" : `/login?next=${encodeURIComponent(next)}`,
+    );
+  }
   if (staff && session.role === "customer") redirect("/dashboard");
   if (session.mustChangePassword) redirect("/admin/change-password");
   return session;

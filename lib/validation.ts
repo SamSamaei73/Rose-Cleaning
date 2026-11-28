@@ -193,7 +193,15 @@ export const authSchema = z.discriminatedUnion("action", [
 export const profileSchema = z
   .object({
     full_name: z.string().trim().min(2).max(120),
-    phone: z.string().trim().max(30).refine(v => v.replace(/\D/g, "").length >= 7 && v.replace(/\D/g, "").length <= 15, "Enter a contact phone number."),
+    phone: z
+      .string()
+      .trim()
+      .max(30)
+      .refine(
+        (v) =>
+          v.replace(/\D/g, "").length >= 7 && v.replace(/\D/g, "").length <= 15,
+        "Enter a contact phone number.",
+      ),
   })
   .strict();
 export const addressSchema = z
@@ -235,8 +243,20 @@ export const pricingSchema = z.object({
     )
     .max(20),
   totalNote: z.string().max(300),
-  dateAdjustments: z.array(z.object({ label: z.string().min(1).max(100), pence: z.number().int().min(-100000).max(100000), weekdays: z.array(z.number().int().min(0).max(6)).optional(), dates: z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).optional() })).max(30).optional(),
-  frequencyAdjustments: z.record(z.string(), z.number().int().min(-100000).max(100000)).optional(),
+  dateAdjustments: z
+    .array(
+      z.object({
+        label: z.string().min(1).max(100),
+        pence: z.number().int().min(-100000).max(100000),
+        weekdays: z.array(z.number().int().min(0).max(6)).optional(),
+        dates: z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).optional(),
+      }),
+    )
+    .max(30)
+    .optional(),
+  frequencyAdjustments: z
+    .record(z.string(), z.number().int().min(-100000).max(100000))
+    .optional(),
 });
 export const availabilitySchema = z
   .object({
@@ -276,5 +296,14 @@ export const serviceSchema = z.object({
   team_size: z.number().int().min(1).max(10),
   sort_order: z.number().int().min(0).max(100),
   bookable: z.boolean().optional(),
-  form_config: z.object({ propertyTypes: z.array(z.enum(["flat","house","other"])), extras: z.array(z.string()), frequencies: z.array(z.enum(["weekly","fortnightly","monthly"])), allowHours: z.boolean(), minHours: z.number().min(1).max(12), maxHours: z.number().min(1).max(12) }).optional(),
+  form_config: z
+    .object({
+      propertyTypes: z.array(z.enum(["flat", "house", "other"])),
+      extras: z.array(z.string()),
+      frequencies: z.array(z.enum(["weekly", "fortnightly", "monthly"])),
+      allowHours: z.boolean(),
+      minHours: z.number().min(1).max(12),
+      maxHours: z.number().min(1).max(12),
+    })
+    .optional(),
 });

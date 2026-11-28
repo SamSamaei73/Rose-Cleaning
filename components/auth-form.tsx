@@ -323,12 +323,12 @@ export function AuthForm({
               <ActionButton
                 path="demo"
                 body={{
-                  role: next.startsWith("/staff") ? "staff" : "customer",
+                  role: /^\/(staff|admin)(\/|$)/.test(next) ? "staff" : "customer",
                   next,
                 }}
                 className="btn"
               >
-                {next.startsWith("/staff")
+                {/^\/(staff|admin)(\/|$)/.test(next)
                   ? "Explore the staff demo"
                   : "Explore the customer demo"}
               </ActionButton>

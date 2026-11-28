@@ -13,7 +13,6 @@ const rateFields = [
 ] as const;
 export function CatalogueEditor({
   catalogue,
-  demo,
 }: {
   catalogue: Catalogue;
   demo: boolean;
