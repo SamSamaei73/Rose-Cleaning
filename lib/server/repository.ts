@@ -23,6 +23,8 @@ import { demoIdentity, demoState } from "./demo";
 import { isDemo } from "./config";
 import { supabaseAdmin, supabaseServer } from "./supabase";
 import { AppError, dbError } from "./http";
+import { requireCompleteProfile } from "./onboarding";
+import { cleanerAvailability } from "./availability";
 import { digest, seal, unseal } from "./signing";
 
 export async function getCatalogue(staff = false): Promise<Catalogue> {
@@ -37,7 +39,7 @@ export async function getCatalogue(staff = false): Promise<Catalogue> {
     admin
       .from("pricing_versions")
       .select("config,version")
-      .eq("approved", true)
+      .or("approved.eq.true,and(published.eq.true,config->>demo.eq.true)")
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle(),
@@ -59,8 +61,8 @@ export async function getCatalogue(staff = false): Promise<Catalogue> {
       ? {
           ...pricing.data.config,
           version: pricing.data.version,
-          approved: true,
-          demo: false,
+          approved: !pricing.data.config.demo,
+          demo: Boolean(pricing.data.config.demo),
         }
       : emptyPricing,
     availability: availability.data?.config ?? preferredAvailability,
@@ -71,7 +73,7 @@ export async function listBookings(session: Session): Promise<Booking[]> {
   if (isDemo())
     return (await demoState()).bookings
       .filter(
-        (b) => session.role === "staff" || b.customer_id === session.user.id,
+        (b) => session.role !== "customer" || b.customer_id === session.user.id,
       )
       .toSorted((a, b) => b.created_at.localeCompare(a.created_at));
   const db = await supabaseServer();
@@ -91,14 +93,14 @@ export async function getBooking(
     const booking = state.bookings.find(
       (b) =>
         b.id === id &&
-        (session.role === "staff" || b.customer_id === session.user.id),
+        (session.role !== "customer" || b.customer_id === session.user.id),
     );
     if (!booking) throw new Error("NOT_FOUND");
     return {
       booking,
       events: state.events.filter((e) => e.booking_id === id),
       notes:
-        session.role === "staff"
+        session.role !== "customer"
           ? state.notes.filter((n) => n.booking_id === id)
           : [],
     };
@@ -111,7 +113,7 @@ export async function getBooking(
       .select("*")
       .eq("booking_id", id)
       .order("created_at"),
-    session.role === "staff"
+    session.role !== "customer"
       ? db
           .from("internal_notes")
           .select("*")
@@ -173,6 +175,7 @@ function demoEvent(
   message: string,
 ) {
   const titles = {
+    pending_review: "Request received", contacting_customer: "Rose is contacting you", awaiting_customer: "Waiting for your response", in_progress: "Cleaning in progress", declined: "Unable to fulfil",
     pending_confirmation: "Request received — awaiting confirmation from Rose",
     pending: "Request received — awaiting confirmation from Rose",
     confirmed: "Your clean is confirmed",
@@ -222,12 +225,16 @@ export async function submitBooking(
     policyVersion: string | null;
   },
 ) {
+  await requireCompleteProfile(session);
   const previous = (await listBookings(session)).find(
     (b) =>
       b.customer_id === session.user.id &&
       b.idempotency_key === input.idempotencyKey,
   );
-  if (previous) return previous;
+  if (previous) {
+    if (stable(previous.draft) !== stable(input.draft)) throw new Error("IDEMPOTENCY_CONFLICT");
+    return previous;
+  }
   const catalogue = await getCatalogue();
   const quote = calculateQuote(input.draft, catalogue);
   verifyReviewedQuote(input.quoteToken, input.draft, quote);
@@ -241,6 +248,10 @@ export async function submitBooking(
     await reservations(),
   );
   if (reason) throw new AppError(reason, 409);
+  if (!isDemo()) {
+    const available = await cleanerAvailability(input.draft, quote);
+    if (!available.available) throw new AppError(available.reason || "No Rose team is available.", 409);
+  }
   if (isDemo()) {
     const state = await demoState();
     // No await within the critical mutation: one demo process has atomic writes.
@@ -297,9 +308,10 @@ export async function transition(
   revision: number,
   action: string,
   proposal: Proposal | null,
+  contactMessage?: string,
 ) {
   const { booking } = await getBooking(id, session);
-  if (!["cancel", "accept"].includes(action) && session.role !== "staff")
+  if (!["cancel", "accept"].includes(action) && session.role === "customer")
     throw new Error("FORBIDDEN");
   if (action === "accept" && booking.customer_id !== session.user.id)
     throw new Error("FORBIDDEN");
@@ -310,7 +322,7 @@ export async function transition(
         p_id: id,
         p_revision: revision,
         p_action: action,
-        p_proposal: proposal,
+        p_proposal: proposal ?? (contactMessage ? { message: contactMessage } : null),
       })
       .single();
     dbError(error);

@@ -1,4 +1,5 @@
 import "server-only";
+import { requireCompleteProfile } from "./onboarding";
 import type { Booking, BookingDraft, Session } from "../types";
 import {
   cleaningRequestSchema,
@@ -18,6 +19,7 @@ export async function submitCleaningRequest(
     throw new AppError(
       "This request form needs the connected application. Demo records remain separate.",
     );
+  await requireCompleteProfile(session);
   const catalogue = await getCatalogue();
   const today = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Europe/London",
