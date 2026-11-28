@@ -484,6 +484,11 @@ th {
 }
 .site-footer .footer-links a {
   overflow-wrap: anywhere;
+  text-underline-offset: 4px;
+}
+.site-footer .footer-links a:hover,
+.site-footer .footer-links a:focus-visible {
+  text-decoration: underline;
 }
 .site-footer .footer-bottom {
   font-size: 14px;
@@ -948,7 +953,6 @@ button.action-link:focus {
     inset 0 2px 4px #522b2914,
     0 1px 0 #ddc9b6;
 }
-.site-footer .footer-action,
 .navigation-dialog .btn,
 .demo-bar .btn {
   --button-edge: #160e0b;
@@ -961,7 +965,6 @@ button.action-link:focus {
     0 2px 0 #160e0b,
     0 7px 14px -10px #0006;
 }
-.site-footer .footer-action:hover,
 .navigation-dialog .btn:hover,
 .demo-bar .btn:hover {
   background: linear-gradient(150deg, #624a3c, #3d2b22);
@@ -971,18 +974,6 @@ button.action-link:focus {
 .site-footer .footer-links {
   align-items: start;
   gap: 9px;
-}
-.site-footer .footer-action {
-  display: inline-flex;
-  justify-content: flex-start;
-  width: fit-content;
-  max-width: 100%;
-  min-height: 42px;
-  padding: 8px 12px;
-  font-size: 14px;
-  line-height: 1.6;
-  text-align: left;
-  white-space: normal;
 }
 .contact-details .btn {
   justify-content: flex-start;
