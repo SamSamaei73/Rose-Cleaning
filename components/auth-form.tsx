@@ -61,7 +61,8 @@ export function AuthForm({
     return () => clearTimeout(timer);
   }, [cooldown]);
   const c = copy[kind];
-  const isEntry = kind === "login" || kind === "signup";
+  const staff = next.startsWith("/admin");
+  const isEntry = !staff && (kind === "login" || kind === "signup");
   const unavailable = demo || !configured;
   const passwordError =
     kind === "signup" && passwordTouched && password.length < 12

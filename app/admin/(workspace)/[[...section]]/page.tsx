@@ -17,7 +17,7 @@ import { unreadSupport } from "@/lib/server/account-records";
 import { statusLabels } from "@/lib/status";
 import type { Booking, BookingStatus } from "@/lib/types";
 import { londonDate, dateLabel } from "@/lib/scheduling";
-import OutboxPage from "@/app/staff/outbox/page";
+import OutboxPage from "@/app/(public)/staff/outbox/page";
 
 function cleanerName(value: unknown): string {
   const rows = Array.isArray(value) ? value : [value];
@@ -153,10 +153,25 @@ export default async function AdminPage({
   const q = (filters.q || "").replace(/[^\p{L}\p{N}\s@.+-]/gu, "").slice(0, 80);
   if (section === "bookings" && segments[1])
     return <BookingDetail id={segments[1]} staff />;
+  if (section === "account")
+    return (
+      <div className="stack">
+        <h1>Staff account</h1>
+        <section className="card stack">
+          <h2>{session.user.full_name || "Rose staff"}</h2>
+          <p>{session.user.email}</p>
+          <p>Role: {session.role.replaceAll("_", " ")}</p>
+          <Link className="btn secondary" href="/admin/change-password">
+            Change password
+          </Link>
+        </section>
+        {session.role === "super_admin" && <Link className="btn secondary" href="/admin/settings">Manage staff access & operational configuration</Link>}
+      </div>
+    );
   if (section === "support")
     return (
       <>
-        <h1>Support inbox</h1>
+        <h1>Messages</h1>
         <SupportInbox />
       </>
     );
