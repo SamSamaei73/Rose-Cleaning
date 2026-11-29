@@ -1,6 +1,7 @@
 import { AuthForm, type AuthKind } from "./auth-form";
 import { isConfigured, isDemo } from "@/lib/server/config";
 import { getSession } from "@/lib/server/auth";
+import { customerDestination } from "@/lib/server/onboarding";
 import { redirect } from "next/navigation";
 const authErrors: Record<string, string> = {
   "google-sign-in":
@@ -20,12 +21,13 @@ export async function AuthPage({
   const params = await searchParams;
   const next =
     params.next &&
-    /^\/(dashboard|book|staff)(\/|\?|$)/.test(params.next) &&
+    /^\/(dashboard|book|staff|admin)(\/|\?|$)/.test(params.next) &&
     !params.next.includes("\\")
       ? params.next
       : "/dashboard";
-  if ((kind === "login" || kind === "signup") && (await getSession()))
-    redirect(next);
+  const session = await getSession();
+  if ((kind === "login" || kind === "signup") && session)
+    redirect(await customerDestination(session, next));
   if (kind === "reset" && !(await getSession()))
     redirect("/forgot-password?error=link-expired");
   return (

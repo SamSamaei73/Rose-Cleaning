@@ -16,6 +16,12 @@ export default async function NewRequest({
     getAddresses(session),
     searchParams,
   ]);
+  if (
+    params.service &&
+    catalogue.services.some((s) => s.id === params.service && s.bookable)
+  )
+    redirect(`/dashboard/services/${params.service}`);
+  if (!params.service) redirect("/dashboard/services");
   return (
     <>
       <div className="portal-heading">

@@ -16,7 +16,8 @@ import {
 } from "@/lib/server/repository";
 import { dateLabel } from "@/lib/scheduling";
 import { Status } from "@/components/booking-list";
-import { isDemo } from "@/lib/server/config";
+import { unreadSupport } from "@/lib/server/account-records";
+import { requireCustomerProfile } from "@/lib/server/onboarding";
 export const metadata = { title: "Your dashboard" };
 export default async function Dashboard({
   searchParams,
@@ -24,6 +25,13 @@ export default async function Dashboard({
   searchParams: Promise<{ service?: string }>;
 }) {
   const session = await requirePageSession();
+  const requested = await searchParams;
+  await requireCustomerProfile(
+    session,
+    requested.service
+      ? `/dashboard/services/${encodeURIComponent(requested.service)}`
+      : "/dashboard",
+  );
   const [all, addresses, catalogue, params] = await Promise.all([
     listBookings(session),
     getAddresses(session),
@@ -40,22 +48,32 @@ export default async function Dashboard({
         Date.parse(b.reserved_start) >= now,
     )
     .sort((a, b) => a.reserved_start!.localeCompare(b.reserved_start!))[0];
-  const requestBase = isDemo() ? "/dashboard/book" : "/dashboard/requests/new";
+  const requestBase = "/dashboard/services";
   const requestHref = params.service
-    ? `${requestBase}?service=${encodeURIComponent(params.service)}`
+    ? `${requestBase}/${encodeURIComponent(params.service)}`
     : requestBase;
-  const selectedService = catalogue.services.find((service) => service.id === params.service);
+  const selectedService = catalogue.services.find(
+    (service) => service.id === params.service,
+  );
   const timeLabel = (id: string) =>
     id === "flexible"
       ? "Flexible time"
       : catalogue.availability.windows.find((w) => w.id === id)?.label || id;
+  const unread = await unreadSupport(session);
+  const currentJob = own.find((b) => b.status === "in_progress");
   const summaries = [
+    { label: "Unread support", value: unread, icon: Clock3 },
     {
       label: "Awaiting Rose",
       value: own.filter((b) =>
-        ["pending", "pending_confirmation", "alternative_proposed"].includes(
-          b.status,
-        ),
+        [
+          "pending",
+          "pending_confirmation",
+          "pending_review",
+          "contacting_customer",
+          "awaiting_customer",
+          "alternative_proposed",
+        ].includes(b.status),
       ).length,
       icon: Clock3,
     },
@@ -72,6 +90,16 @@ export default async function Dashboard({
   ];
   return (
     <div className="customer-overview">
+      {currentJob && (
+        <Link className="notice" href={`/dashboard/bookings/${currentJob.id}`}>
+          Cleaning in progress · View your current job
+        </Link>
+      )}
+      {unread > 0 && (
+        <Link className="notice" href="/dashboard/support">
+          {unread} unread message{unread === 1 ? "" : "s"} from Rose support
+        </Link>
+      )}
       <div className="dashboard-welcome">
         <div>
           <span className="eyebrow">Your Rose account</span>
@@ -110,7 +138,10 @@ export default async function Dashboard({
               <h2 id="recent-title">Recent requests</h2>
             </div>
             {own.length > 0 && (
-              <Link className="btn secondary small action-link" href="/dashboard/requests">
+              <Link
+                className="btn secondary small action-link"
+                href="/dashboard/requests"
+              >
                 View all <ArrowRight size={15} />
               </Link>
             )}
@@ -205,7 +236,10 @@ export default async function Dashboard({
                 <span>{addresses[0].postcode}</span>
               </div>
             )}
-            <Link className="btn secondary small action-link" href="/dashboard/profile">
+            <Link
+              className="btn secondary small action-link"
+              href="/dashboard/profile"
+            >
               Profile & address <ArrowRight size={15} />
             </Link>
           </section>

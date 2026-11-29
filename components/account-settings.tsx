@@ -80,6 +80,8 @@ export function AccountSettings({
               name="phone"
               defaultValue={profile.phone}
               type="tel"
+              required
+              minLength={7}
               maxLength={30}
               autoComplete="tel"
             />
@@ -127,7 +129,10 @@ export function AccountSettings({
         <div className="grid-2">
           {addresses.map((a) => (
             <div className="card stack" key={a.id}>
-              <h3>{a.label}</h3>
+              <h3>
+                {a.label}
+                {a.is_default ? " · Default" : ""}
+              </h3>
               <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
                 {a.address}
                 <br />
@@ -171,7 +176,11 @@ export function AccountSettings({
             const r = await api<{ message: string }>("account/address", {
               id: editing?.id,
               label: form.get("label"),
-              address: form.get("address"),
+              line1: form.get("line1"),
+              line2: form.get("line2"),
+              city: form.get("city"),
+              property_notes: form.get("property_notes"),
+              is_default: form.get("is_default") === "on",
               postcode: form.get("postcode"),
             });
             setMessage(r.message);
@@ -211,17 +220,58 @@ export function AccountSettings({
           </div>
         </div>
         <div className="field">
-          <label htmlFor="saved-address-text">Full address</label>
-          <textarea
-            id="saved-address-text"
-            name="address"
+          <label htmlFor="address-line1">Address line 1</label>
+          <input
+            id="address-line1"
+            name="line1"
             required
-            minLength={5}
-            maxLength={300}
-            autoComplete="street-address"
-            defaultValue={editing?.address}
+            minLength={3}
+            maxLength={150}
+            defaultValue={editing?.line1 || editing?.address}
+            autoComplete="address-line1"
           />
         </div>
+        <div className="field">
+          <label htmlFor="address-line2">Address line 2 (optional)</label>
+          <input
+            id="address-line2"
+            name="line2"
+            maxLength={150}
+            defaultValue={editing?.line2}
+            autoComplete="address-line2"
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="address-city">Town / city</label>
+          <input
+            id="address-city"
+            name="city"
+            required
+            minLength={2}
+            maxLength={100}
+            defaultValue={editing?.city}
+            autoComplete="address-level2"
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="property-notes">
+            Property notes (no access codes)
+          </label>
+          <textarea
+            id="property-notes"
+            name="property_notes"
+            maxLength={1500}
+            defaultValue={editing?.property_notes}
+          />
+        </div>
+        <label className="check-label">
+          <input
+            type="checkbox"
+            name="is_default"
+            defaultChecked={editing?.is_default || addresses.length === 0}
+          />{" "}
+          Default address
+        </label>
         <div className="actions">
           <button className="btn" disabled={busy}>
             <Plus size={15} />

@@ -63,6 +63,21 @@ export function OperationsSettings({
             confirmations against these working hours and capacity.
           </span>
         </label>
+        <label>
+          Customer cancellation notice (hours)
+          <input
+            type="number"
+            min={0}
+            max={720}
+            value={value.cancellationNoticeHours ?? 0}
+            onChange={(e) =>
+              setValue((v) => ({
+                ...v,
+                cancellationNoticeHours: Number(e.target.value),
+              }))
+            }
+          />
+        </label>
         <fieldset>
           <legend>Working days</legend>
           <div className="actions">

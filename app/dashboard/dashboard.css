@@ -595,3 +595,11 @@
     align-items: flex-start;
   }
 }
+
+.customer-service-carousel { display: flex; gap: 22px; overflow-x: auto; scroll-snap-type: x proximity; padding: 8px 4px 24px; }
+.customer-service-carousel > article { flex: 0 0 min(330px, 88vw); scroll-snap-align: start; box-shadow: 0 8px 24px #784b3210; }
+.customer-service-carousel h2 { font-size: 24px; }
+.customer-service-carousel .photo-frame { height: 210px; overflow: hidden; border-radius: 12px; }
+.availability-week { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 6px; }
+.mobile-quote-details { display: none; }
+@media(max-width:700px) { .availability-week { grid-template-columns: repeat(4,minmax(0,1fr)); } .mobile-quote-details { display: block; margin-top: 20px; } .availability-week button { padding: 10px 5px; } }

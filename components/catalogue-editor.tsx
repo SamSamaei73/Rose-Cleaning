@@ -47,9 +47,8 @@ export function CatalogueEditor({
   return (
     <>
       <div className="notice">
-        Connected-mode pricing is published only when explicitly marked
-        approved. Demonstration rates stay isolated from the connected
-        catalogue.
+        Published prices in this stage are labelled Sample pricing. No live
+        charging is enabled. Each save creates a new pricing version.
       </div>
       <div className="tab-buttons">
         <button
@@ -123,6 +122,15 @@ export function CatalogueEditor({
                 duration_minutes: Number(f.get("duration")),
                 team_size: Number(f.get("team")),
                 sort_order: Number(f.get("sort")),
+                bookable: f.get("bookable") === "on",
+                form_config: {
+                  propertyTypes: ["flat", "house", "other"],
+                  extras: f.getAll("allowedExtras"),
+                  frequencies: f.getAll("frequencies"),
+                  allowHours: f.get("allowHours") === "on",
+                  minHours: Number(f.get("minHours") || 2),
+                  maxHours: Number(f.get("maxHours") || 8),
+                },
               });
             }}
           >
@@ -179,6 +187,77 @@ export function CatalogueEditor({
                 maxLength={2000}
               />
             </div>
+            <fieldset>
+              <legend>Service request options</legend>
+              <label className="check-label">
+                <input
+                  type="checkbox"
+                  name="bookable"
+                  defaultChecked={selected.bookable}
+                />{" "}
+                Allow booking requests with configured scheduling
+              </label>
+              <label className="check-label">
+                <input
+                  type="checkbox"
+                  name="allowHours"
+                  defaultChecked={selected.form_config?.allowHours}
+                />{" "}
+                Allow customer to choose hours
+              </label>
+              <div className="grid-2">
+                <label>
+                  Minimum hours
+                  <input
+                    type="number"
+                    name="minHours"
+                    min={1}
+                    max={12}
+                    defaultValue={selected.form_config?.minHours || 2}
+                  />
+                </label>
+                <label>
+                  Maximum hours
+                  <input
+                    type="number"
+                    name="maxHours"
+                    min={1}
+                    max={12}
+                    defaultValue={selected.form_config?.maxHours || 8}
+                  />
+                </label>
+              </div>
+              <p>Available frequencies</p>
+              {["weekly", "fortnightly", "monthly"].map((f) => (
+                <label className="check-label" key={f}>
+                  <input
+                    type="checkbox"
+                    name="frequencies"
+                    value={f}
+                    defaultChecked={selected.form_config?.frequencies?.includes(
+                      f,
+                    )}
+                  />
+                  {f}
+                </label>
+              ))}
+              <p>Allowed extras</p>
+              {catalogue.services
+                .filter((s) => s.kind === "extra")
+                .map((s) => (
+                  <label className="check-label" key={s.id}>
+                    <input
+                      type="checkbox"
+                      name="allowedExtras"
+                      value={s.id}
+                      defaultChecked={selected.form_config?.extras?.includes(
+                        s.id,
+                      )}
+                    />
+                    {s.name}
+                  </label>
+                ))}
+            </fieldset>
             <div className="grid-3">
               <div className="field">
                 <label htmlFor="catalogue-duration">
@@ -249,8 +328,8 @@ export function CatalogueEditor({
             void save("pricing", {
               ...pricing,
               version: f.get("version"),
-              approved: !demo && f.get("approved") === "on",
-              demo,
+              approved: false,
+              demo: true,
               totalNote: f.get("totalNote"),
             });
           }}
@@ -305,7 +384,7 @@ export function CatalogueEditor({
             </div>
           </div>
           {catalogue.services
-            .filter((s) => s.kind === "service")
+            .filter((s) => s.kind === "service" && s.bookable !== false)
             .map((s) => (
               <fieldset className="card" key={s.id}>
                 <legend style={{ fontSize: 16, padding: "0 8px" }}>
@@ -387,6 +466,153 @@ export function CatalogueEditor({
                 </div>
               </fieldset>
             ))}
+          <section className="card stack">
+            <h3>Date pricing</h3>
+            <p className="small">
+              Add explicit sample supplements or discounts for dates or
+              weekdays. Values are integer pence.
+            </p>
+            {(pricing.dateAdjustments || []).map((a, i) => (
+              <div className="card stack" key={i}>
+                <label>
+                  Description
+                  <input
+                    required
+                    maxLength={100}
+                    value={a.label}
+                    onChange={(e) =>
+                      setPricing((p) => ({
+                        ...p,
+                        dateAdjustments: p.dateAdjustments!.map((v, n) =>
+                          n === i ? { ...v, label: e.target.value } : v,
+                        ),
+                      }))
+                    }
+                  />
+                </label>
+                <label>
+                  Amount (pence)
+                  <input
+                    type="number"
+                    min={-100000}
+                    max={100000}
+                    value={a.pence}
+                    onChange={(e) =>
+                      setPricing((p) => ({
+                        ...p,
+                        dateAdjustments: p.dateAdjustments!.map((v, n) =>
+                          n === i ? { ...v, pence: Number(e.target.value) } : v,
+                        ),
+                      }))
+                    }
+                  />
+                </label>
+                <fieldset>
+                  <legend>Weekdays</legend>
+                  {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(
+                    (day, d) => (
+                      <label className="check-label" key={day}>
+                        <input
+                          type="checkbox"
+                          checked={a.weekdays?.includes(d) || false}
+                          onChange={(e) =>
+                            setPricing((p) => ({
+                              ...p,
+                              dateAdjustments: p.dateAdjustments!.map((v, n) =>
+                                n === i
+                                  ? {
+                                      ...v,
+                                      weekdays: e.target.checked
+                                        ? [...(v.weekdays || []), d]
+                                        : v.weekdays?.filter((x) => x !== d),
+                                    }
+                                  : v,
+                              ),
+                            }))
+                          }
+                        />
+                        {day}
+                      </label>
+                    ),
+                  )}
+                </fieldset>
+                <label>
+                  Specific dates (YYYY-MM-DD, separated by commas)
+                  <input
+                    value={a.dates?.join(",") || ""}
+                    onChange={(e) =>
+                      setPricing((p) => ({
+                        ...p,
+                        dateAdjustments: p.dateAdjustments!.map((v, n) =>
+                          n === i
+                            ? {
+                                ...v,
+                                dates: e.target.value
+                                  .split(",")
+                                  .map((x) => x.trim())
+                                  .filter(Boolean),
+                              }
+                            : v,
+                        ),
+                      }))
+                    }
+                  />
+                </label>
+                <button
+                  className="btn secondary small"
+                  type="button"
+                  onClick={() =>
+                    setPricing((p) => ({
+                      ...p,
+                      dateAdjustments: p.dateAdjustments!.filter(
+                        (_, n) => n !== i,
+                      ),
+                    }))
+                  }
+                >
+                  Remove date adjustment
+                </button>
+              </div>
+            ))}
+            <button
+              className="btn secondary small"
+              type="button"
+              onClick={() =>
+                setPricing((p) => ({
+                  ...p,
+                  dateAdjustments: [
+                    ...(p.dateAdjustments || []),
+                    { label: "", pence: 0, weekdays: [], dates: [] },
+                  ],
+                }))
+              }
+            >
+              Add date adjustment
+            </button>
+          </section>
+          <section className="card stack">
+            <h3>Frequency adjustments</h3>
+            {["weekly", "fortnightly", "monthly"].map((f) => (
+              <label key={f}>
+                {f} (pence)
+                <input
+                  type="number"
+                  min={-100000}
+                  max={100000}
+                  value={pricing.frequencyAdjustments?.[f] ?? 0}
+                  onChange={(e) =>
+                    setPricing((p) => ({
+                      ...p,
+                      frequencyAdjustments: {
+                        ...p.frequencyAdjustments,
+                        [f]: Number(e.target.value),
+                      },
+                    }))
+                  }
+                />
+              </label>
+            ))}
+          </section>
           <div className="card stack">
             <h3>Charges & discounts</h3>
             <p className="small">
@@ -467,20 +693,9 @@ export function CatalogueEditor({
                 maxLength={300}
               />
             </div>
-            {!demo && (
-              <label className="check-label">
-                <input type="checkbox" name="approved" />
-                <span>
-                  These complete rates and mandatory charges are owner-approved.
-                  Activate this version for new quotations.
-                </span>
-              </label>
-            )}
             <div className="notice">
-              {demo
-                ? "Saving a demo version updates this temporary workspace only. "
-                : "Saving without approval keeps connected prices unchanged. "}
-              No VAT status, cancellation fee or promotion is assumed.
+              Saving publishes a new sample pricing version. No live charges,
+              VAT status or unapproved promotions are activated.
             </div>
             <button className="btn" disabled={busy}>
               {busy ? "Saving…" : "Save pricing version"}

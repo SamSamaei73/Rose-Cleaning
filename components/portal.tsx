@@ -39,15 +39,22 @@ export function PortalShell({
     : [
         { href: "/dashboard", label: "Overview", icon: House },
         {
-          href: "/dashboard/requests/new",
+          href: "/dashboard/services",
           label: "Request a clean",
           icon: Plus,
         },
         {
-          href: "/dashboard/requests",
-          label: "My requests",
+          href: "/dashboard/bookings",
+          label: "Bookings",
           icon: CalendarDays,
         },
+        { href: "/dashboard/history", label: "History", icon: ClipboardList },
+        {
+          href: "/dashboard/payments",
+          label: "Payments",
+          icon: SlidersHorizontal,
+        },
+        { href: "/dashboard/support", label: "Support", icon: Mail },
         {
           href: "/dashboard/profile",
           label: "Profile & address",
