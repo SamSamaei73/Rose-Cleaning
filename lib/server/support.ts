@@ -282,10 +282,12 @@ export async function supportPost(
     return { message: result.data };
   }
   if (action === "read") {
-    const { at } = z.object({ at: z.iso.datetime() }).strict().parse(body);
+    const { at } = z.object({ at: z.iso.datetime({ offset: true }) }).strict().parse(body);
     const field = who.staff ? "staff_read_at" : "customer_read_at";
+    // Postgres returns offsets and microseconds. Preserve that precision so the
+    // newest message is read, while comparing instants rather than text formats.
     const safeAt =
-      at > new Date().toISOString() ? new Date().toISOString() : at;
+      Date.parse(at) > Date.now() ? new Date().toISOString() : at;
     const result = await db
       .from("support_conversations")
       .update({ [field]: safeAt })

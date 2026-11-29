@@ -36,7 +36,14 @@ for (let page = 1; ; page++) {
   users.push(...data.users);
   if (data.users.length < 200) break;
 }
-const handoffPath = ".local/staff-credentials-once.json";
+// Production and local credentials must never share a handoff or be mistaken
+// for accounts in the other Auth project.
+const handoffPath = local
+  ? ".local/staff-credentials-once.json"
+  : ".local/staff-production-credentials-once.json";
+const loginOrigin = new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000");
+if (!local && loginOrigin.protocol !== "https:")
+  throw new Error("Production staff provisioning requires the HTTPS site URL.");
 let handoffExists = false;
 try {
   await access(handoffPath);
@@ -57,18 +64,24 @@ for (const [i, email] of emails.entries()) {
   const role = i ? "super_admin" : "admin";
   let user = users.find((u) => u.email?.toLowerCase() === email.toLowerCase());
   let password;
+  let activationUrl;
   if (!user) {
     password = randomBytes(24).toString("base64url") + "!a7";
-    const result = await db.auth.admin.createUser({
-      email,
-      password,
-      email_confirm: local,
-      user_metadata: {
-        full_name: local ? `LOCAL DEVELOPMENT ${role}` : "Rose staff",
-      },
-    });
+    const name = local ? `LOCAL DEVELOPMENT ${role}` : "Rose staff";
+    const result = local
+      ? await db.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { full_name: name } })
+      : await db.auth.admin.generateLink({ type: "signup", email, password, options: { data: { full_name: name } } });
     if (result.error) throw result.error;
     user = result.data.user;
+    if (!local) {
+      // The official Auth activation token stays in the private handoff. No
+      // inbox is treated as verified until this one-time link is completed.
+      const activation = new URL("/auth/callback", loginOrigin);
+      activation.searchParams.set("token_hash", result.data.properties.hashed_token);
+      activation.searchParams.set("type", "signup");
+      activation.searchParams.set("next", "/admin");
+      activationUrl = activation.toString();
+    }
   }
   const existing = await db
     .from("staff_members")
@@ -91,6 +104,7 @@ for (const [i, email] of emails.entries()) {
       email,
       role,
       temporaryPassword: password,
+      ...(activationUrl ? { activationUrl, instruction: "Open the one-time activation link, then set a new password before using the staff dashboard." } : {}),
       localDevelopmentOnly: local,
     });
   console.log(
@@ -99,12 +113,12 @@ for (const [i, email] of emails.entries()) {
 }
 if (credentials.length) {
   await mkdir(".local", { recursive: true, mode: 0o700 });
-  const path = ".local/staff-credentials-once.json";
   await writeFile(
-    path,
+    handoffPath,
     JSON.stringify(
       {
-        loginUrl: `${process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"}/admin/login`,
+        loginUrl: new URL("/admin/login", loginOrigin).toString(),
+        supabaseProject: new URL(url).hostname,
         accounts: credentials,
       },
       null,
@@ -113,6 +127,6 @@ if (credentials.length) {
     { flag: "wx", mode: 0o600 },
   );
   console.log(
-    "Credentials saved in an owner-readable one-time handoff. Run node scripts/reveal-staff-credentials.mjs in your own terminal.",
+    `Credentials saved privately. Run node scripts/reveal-staff-credentials.mjs ${handoffPath} in your own terminal.`,
   );
 }
