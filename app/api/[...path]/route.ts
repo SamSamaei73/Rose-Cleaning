@@ -1,3 +1,4 @@
+import { staffNotifications } from "@/lib/server/staff-notifications";
 import { NextResponse } from "next/server";
 import { publicCleaners, cleanerAvailability } from "@/lib/server/availability";
 import {
@@ -69,6 +70,13 @@ export async function GET(
 ) {
   try {
     const path = (await params).path.join("/");
+    if (path === "admin/notifications")
+      return NextResponse.json(
+        await staffNotifications(
+          Number(new URL(request.url).searchParams.get("page")),
+        ),
+        { headers: { "Cache-Control": "no-store" } },
+      );
     if (path === "support" || path.startsWith("support/"))
       return NextResponse.json(await supportGet(request, path), {
         headers: { "Cache-Control": "no-store" },

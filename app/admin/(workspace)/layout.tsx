@@ -1,5 +1,5 @@
+import { staffNotifications } from "@/lib/server/staff-notifications";
 import { requirePageSession } from "@/lib/server/auth";
-import { unreadSupport } from "@/lib/server/account-records";
 import { AdminShell } from "@/components/admin/admin-shell";
 export default async function AdminLayout({
   children,
@@ -9,8 +9,9 @@ export default async function AdminLayout({
   const session = await requirePageSession(true);
   return (
     <AdminShell
+      notifications={await staffNotifications()}
+      localDevelopment={process.env.ROSE_LOCAL_DEVELOPMENT === "true"}
       session={session}
-      unreadMessages={await unreadSupport(session, true)}
     >
       {children}
     </AdminShell>

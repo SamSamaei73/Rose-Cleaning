@@ -22,7 +22,8 @@
     "build:local": "node scripts/run-local.mjs build",
     "test:managed": "playwright test --config=playwright.connected.config.ts",
     "staff:bootstrap": "node --env-file=.env.development.local scripts/bootstrap-staff.mjs",
-    "seed:local": "node --env-file=.env.development.local scripts/seed-local-demo.mjs"
+    "seed:local": "node --env-file=.env.development.local scripts/seed-local-demo.mjs",
+    "start:local": "node scripts/run-local.mjs start"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",

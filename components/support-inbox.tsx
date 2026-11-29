@@ -6,12 +6,16 @@ import { api, Message } from "./ui";
 export function SupportInbox({
   bookingId,
   compact = false,
+  initialConversation = "",
 }: {
   bookingId?: string;
   compact?: boolean;
+  initialConversation?: string;
 }) {
   const [conversations, setConversations] = useState<SupportConversation[]>([]);
-  const [selected, setSelected] = useState("");
+  const [selected, setSelected] = useState(initialConversation);
+  const [openedConversation, setOpenedConversation] =
+    useState<SupportConversation | null>(null);
   const [messages, setMessages] = useState<SupportMessage[]>([]);
   const [online, setOnline] = useState(false),
     [staff, setStaff] = useState(false),
@@ -45,6 +49,7 @@ export function SupportInbox({
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error);
+      setOpenedConversation(data.conversation);
       setMessages((previous) =>
         [
           ...new Map(
@@ -95,7 +100,9 @@ export function SupportInbox({
     const timer = setInterval(heartbeat, 30000);
     return () => clearInterval(timer);
   }, [staff, available]);
-  const conversation = conversations.find((c) => c.id === selected);
+  const conversation =
+    conversations.find((c) => c.id === selected) ||
+    (openedConversation?.id === selected ? openedConversation : null);
   return (
     <div className={`stack support-inbox ${compact ? "compact" : ""}`}>
       <p role="status">
@@ -262,6 +269,7 @@ export function SupportInbox({
       )}
       {(creating || (selected && conversation?.status !== "closed")) && (
         <form
+          method="post"
           className="stack"
           key={creating ? "new" : selected}
           onSubmit={async (e) => {

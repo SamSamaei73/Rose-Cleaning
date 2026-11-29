@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from "react";
 import { MoreHorizontal, X } from "lucide-react";
 import Link from "@/components/app-link";
 import { BookingActions } from "@/components/booking-actions";
-import { ActionButton } from "@/components/ui";
 import { Status } from "@/components/booking-list";
 import { money } from "@/lib/pricing";
 import { dateLabel } from "@/lib/scheduling";
@@ -48,21 +47,6 @@ export function OperationalBookingTable({
           </thead>
           <tbody>
             {bookings.map((b) => {
-              const editable = [
-                "pending",
-                "pending_confirmation",
-                "pending_review",
-                "contacting_customer",
-                "awaiting_customer",
-                "alternative_proposed",
-                "confirmed",
-              ].includes(b.status);
-              const confirmable = [
-                "pending",
-                "pending_confirmation",
-                "pending_review",
-                "contacting_customer",
-              ].includes(b.status);
               const window = catalogue.availability.windows.find(
                 (w) => w.id === b.draft.windowId,
               );
@@ -101,77 +85,13 @@ export function OperationalBookingTable({
                   </td>
                   <td className="table-money">{money(b.quote.totalPence)}</td>
                   <td>
-                    <details className="row-menu">
-                      <summary
-                        className="admin-icon-button"
-                        aria-label={`Actions for ${b.id.slice(0, 8)}`}
-                      >
-                        <MoreHorizontal size={17} />
-                      </summary>
-                      <div>
-                        <Link href={`/admin/bookings/${b.id}`}>
-                          View details
-                        </Link>
-                        {editable && (
-                          <>
-                            <button onClick={() => manage(b)}>
-                              Edit / assign cleaner
-                            </button>
-                            <button onClick={() => manage(b, true)}>
-                              Reschedule / revise quote
-                            </button>
-                          </>
-                        )}
-                        {confirmable && (
-                          <ActionButton
-                            path={`bookings/${b.id}/action`}
-                            body={{ action: "confirm", revision: b.revision }}
-                          >
-                            Confirm request
-                          </ActionButton>
-                        )}
-                        {["confirmed", "in_progress"].includes(b.status) && (
-                          <ActionButton
-                            path={`bookings/${b.id}/action`}
-                            body={{
-                              action:
-                                b.status === "confirmed" ? "start" : "complete",
-                              revision: b.revision,
-                            }}
-                          >
-                            {b.status === "confirmed"
-                              ? "Mark in progress"
-                              : "Mark completed"}
-                          </ActionButton>
-                        )}
-                        {editable && (
-                          <>
-                            <ActionButton
-                              path={`bookings/${b.id}/action`}
-                              body={{ action: "cancel", revision: b.revision }}
-                              confirmMessage="Cancel this booking and retain its history?"
-                            >
-                              Cancel booking
-                            </ActionButton>
-                            {b.status !== "confirmed" && (
-                              <ActionButton
-                                path={`bookings/${b.id}/action`}
-                                body={{
-                                  action: "reject",
-                                  revision: b.revision,
-                                }}
-                                confirmMessage="Decline this request? The customer will see the decision."
-                              >
-                                Decline request
-                              </ActionButton>
-                            )}
-                          </>
-                        )}
-                        <Link href={`/admin/bookings/${b.id}#payments`}>
-                          Record offline payment
-                        </Link>
-                      </div>
-                    </details>
+                    <button
+                      className="admin-icon-button"
+                      aria-label={`Actions for ${b.id.slice(0, 8)}`}
+                      onClick={() => manage(b)}
+                    >
+                      <MoreHorizontal size={17} />
+                    </button>
                   </td>
                 </tr>
               );
@@ -210,6 +130,12 @@ export function OperationalBookingTable({
               </button>
             </div>
             <Status status={selected.status} />
+            <Link
+              className="text-link"
+              href={`/admin/bookings/${selected.id}#payments`}
+            >
+              Payments / record offline receipt →
+            </Link>
             <BookingActions
               key={`${selected.id}-${selection?.propose}`}
               booking={selected}

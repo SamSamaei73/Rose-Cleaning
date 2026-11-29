@@ -8,9 +8,9 @@ if (
 )
   throw new Error("This command requires isolated local Supabase.");
 const command = process.argv[2];
-if (!["build", "dev"].includes(command))
-  throw new Error("Choose build or dev.");
-const child = spawn("npm", ["run", command, ...process.argv.slice(3)], {
+if (!["build", "dev", "start"].includes(command))
+  throw new Error("Choose build, dev or start.");
+const child = spawn("npm", ["run", command, "--", ...process.argv.slice(3)], {
   env: process.env,
   stdio: "inherit",
 });
