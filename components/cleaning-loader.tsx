@@ -18,11 +18,12 @@ type LoadingProps = {
   label?: string;
   scope?: "operation" | "page" | "shell";
 };
+const DEFAULT_LOADING_LABEL = "Loading";
 
 /** Route markers are server-rendered, so feedback works before hydration, too. */
 export function CleaningLoader({
   active = true,
-  label = "Getting everything ready…",
+  label = DEFAULT_LOADING_LABEL,
   scope = "operation",
 }: LoadingProps) {
   const id = useId();
@@ -89,7 +90,7 @@ function LoadingContent({ active, label }: { active: boolean; label: string }) {
       </div>
       <p
         id="global-loading-message"
-        className={styles.message}
+        className={label === DEFAULT_LOADING_LABEL ? "sr-only" : styles.message}
         role="status"
         aria-live="polite"
         aria-atomic="true"
@@ -119,7 +120,7 @@ export function GlobalLoadingOverlay() {
       if (waiting && !finish)
         finish = loadingProgress.begin(
           "streamed-page",
-          "Getting everything ready…",
+          DEFAULT_LOADING_LABEL,
           3,
         );
       else if (!waiting && finish) {
@@ -236,7 +237,7 @@ export function GlobalLoadingOverlay() {
       <LoadingContent
         key={active ? "active" : "idle"}
         active={active}
-        label={pending?.label || "Getting everything ready…"}
+        label={pending?.label || DEFAULT_LOADING_LABEL}
       />
     </dialog>
   );
