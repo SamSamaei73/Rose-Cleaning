@@ -32,7 +32,7 @@ test("03 homepage account entry preserves the destination", async ({ page }) => 
   await expect(page.locator(".header-login")).toHaveAttribute("href", "/login?next=%2Fdashboard");
   await page.locator(".hero").getByRole("link", { name: "Request Cleaning", exact: true }).click();
   await expect(page).toHaveURL(/\/login\?next=%2Fdashboard$/);
-  await expect(page.getByRole("heading", { name: "Log in to Rose" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Log in", exact: true })).toBeVisible();
 });
 
 test("04 public navigation and About content", async ({ page }) => {
@@ -153,12 +153,18 @@ test("13 readable homepage when enhancement scripts fail", async ({ page }) => {
 });
 
 test("14 anonymous account and staff routes require login", async ({ page, request }) => {
-  for (const path of ["/dashboard", "/dashboard/requests", "/dashboard/profile", "/staff", "/staff/settings"]) {
+  for (const path of ["/dashboard", "/dashboard/requests", "/dashboard/profile"]) {
     await page.goto(path);
     await expect(page).toHaveURL(/\/login\?next=/);
-    await expect(page.getByRole("heading", { name: "Log in to Rose" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Log in", exact: true })).toBeVisible();
   }
-  for (const path of ["/api/bookings", "/api/account/export", "/api/staff/data"]) expect((await request.get(path)).status()).toBe(401);
+  for (const path of ["/staff", "/staff/settings", "/admin", "/admin/bookings", "/admin/cleaners"]) {
+    await page.goto(path);
+    await expect(page).toHaveURL(/\/admin\/login$/);
+    await expect(page.getByRole("heading", { name: "Staff login", exact: true })).toBeVisible();
+    await expect(page.locator(".site-header, .site-footer")).toHaveCount(0);
+  }
+  for (const path of ["/api/bookings", "/api/account/export", "/api/staff/data", "/api/admin/notifications"]) expect((await request.get(path)).status()).toBe(401);
 });
 
 test("15 registration and recovery forms enforce input constraints", async ({ page }) => {
@@ -173,7 +179,7 @@ test("15 registration and recovery forms enforce input constraints", async ({ pa
 test("16 expired authentication links fail safely", async ({ page }) => {
   await page.goto("/auth/callback?next=https%3A%2F%2Fexample.invalid");
   await expect(page).toHaveURL(/\/login\?error=link-expired$/);
-  await expect(page.getByRole("heading", { name: "Log in to Rose" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Log in", exact: true })).toBeVisible();
   await page.goto("/rose-production-missing-page");
   await expect(page.getByRole("heading", { name: "We can’t find that page", exact: true })).toBeVisible();
 });
