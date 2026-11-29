@@ -31,7 +31,7 @@ export function OperationalBookingTable({
   return (
     <>
       <div className="table-scroll">
-        <table>
+        <table className="booking-table">
           <thead>
             <tr>
               <th>Customer / reference</th>
