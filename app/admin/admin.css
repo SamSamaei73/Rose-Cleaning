@@ -698,6 +698,7 @@
   --pale: rgba(228, 174, 152, 0.04);
 }
 .table-scroll {
+  position: relative;
   overflow-x: auto;
   padding-bottom: 4px;
 }
@@ -1048,4 +1049,7 @@
 }
 .admin-root .table-primary:hover {
   color: var(--accent);
+}
+.admin-root .booking-table {
+  min-width: 960px;
 }

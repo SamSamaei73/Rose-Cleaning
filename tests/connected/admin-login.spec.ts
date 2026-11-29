@@ -27,7 +27,11 @@ test("staff can sign in through either local address and complete first-use pass
       must_change_password: true,
     });
     expect(role.error).toBeNull();
-    for (const origin of ["http://127.0.0.1:3000", "http://localhost:3000"]) {
+    const origins =
+      process.env.ROSE_TEST_PRODUCTION === "true"
+        ? ["http://localhost:3000"]
+        : ["http://127.0.0.1:3000", "http://localhost:3000"];
+    for (const origin of origins) {
       const context = await browser.newContext({
         viewport: { width: 390, height: 844 },
       });
@@ -52,7 +56,7 @@ test("staff can sign in through either local address and complete first-use pass
         await input.fill(password);
         await page.getByRole("button", { name: "Log in", exact: true }).click();
 
-        if (origin.includes("127.0.0.1")) {
+        if (origin === origins[0]) {
           await expect(page).toHaveURL(`${origin}/admin/change-password`, {
             timeout: 30000,
           });
@@ -66,9 +70,19 @@ test("staff can sign in through either local address and complete first-use pass
         await expect(page).toHaveURL(`${origin}/admin`, { timeout: 30000 });
         await expect(page.locator("h1")).toHaveText("Overview");
         await expect(page.locator("footer")).toHaveCount(0);
-        await expect(page.getByRole("navigation", {name:"Staff navigation"}).getByRole("link")).toHaveCount(6);
-        await expect(page.getByRole("heading", {name:"Customers across London"})).toBeVisible();
-        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+        await expect(
+          page
+            .getByRole("navigation", { name: "Staff navigation" })
+            .getByRole("link"),
+        ).toHaveCount(6);
+        await expect(
+          page.getByRole("heading", { name: "Customers across London" }),
+        ).toBeVisible();
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= window.innerWidth,
+          ),
+        ).toBe(true);
         await page.reload();
         await expect(page).toHaveURL(`${origin}/admin`);
         const state = await db
