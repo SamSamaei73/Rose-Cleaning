@@ -8,6 +8,7 @@ import { getSession } from "./auth";
 import { customerDestination, safeDestination } from "./onboarding";
 import { supabaseAdmin } from "./supabase";
 import { startGoogleSignIn } from "./google-auth";
+import { accountUnavailable, passwordFailure } from "./auth-failures";
 
 export async function authenticate(request: Request, body: unknown) {
   const input = authSchema.parse(body);
@@ -49,28 +50,33 @@ export async function authenticate(request: Request, body: unknown) {
   const target = safeDestination(input.next);
   const redirectTo = `${siteUrl()}/auth/callback?next=${encodeURIComponent(target)}`;
   if (input.action === "login") {
+    if (
+      !["localhost", "127.0.0.1", "[::1]"].includes(
+        new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!).hostname,
+      ) && input.email.endsWith("@rose.test")
+    ) {
+      throw new AppError(
+        "This is a local development account. Use your production staff email to sign in to this website.",
+        400,
+        { code: "LOCAL_ACCOUNT_ONLY" },
+      );
+    }
     const { data, error } = await db.auth.signInWithPassword({
       email: input.email,
       password: input.password,
     });
-    if (error)
-      throw new AppError(
-        error.code === "email_not_confirmed"
-          ? "Please verify your email before logging in."
-          : "We could not sign you in. Check your email and password.",
-      );
-    const { data: member } = await db
-      .from("staff_members")
-      .select("role,must_change_password,disabled_at")
-      .eq("user_id", data.user!.id)
-      .maybeSingle();
-    if (target.startsWith("/admin") && (!member || member.disabled_at)) {
-      await db.auth.signOut({ scope: "local" });
-      throw new AppError("This account does not have staff access.", 403);
-    }
+    if (error) throw passwordFailure(error);
+    if (!data.user || !data.session) throw accountUnavailable("session");
+    // One checked lookup distinguishes missing staff permission from a failed
+    // database request, and verifies the new session before returning success.
     const session = await getSession();
+    if (!session) throw accountUnavailable("session");
+    if (target.startsWith("/admin") && session.role === "customer") {
+      await db.auth.signOut({ scope: "local" });
+      throw new AppError("This account does not have staff access.", 403, { code: "STAFF_ACCESS_REQUIRED" });
+    }
     return {
-      redirect: session ? await customerDestination(session, target) : target,
+      redirect: await customerDestination(session, target),
     };
   }
   if (input.action === "signup") {
