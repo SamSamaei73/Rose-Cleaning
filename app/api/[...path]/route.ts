@@ -1,4 +1,9 @@
 import { NextResponse } from "next/server";
+import { publicCleaners, cleanerAvailability } from "@/lib/server/availability";
+import { requireCompleteProfile, safeDestination } from "@/lib/server/onboarding";
+import { supportGet, supportPost } from "@/lib/server/support";
+import { bookingRecords, saveBookingRecord } from "@/lib/server/private-records";
+import { adminPost } from "@/lib/server/admin";
 import { authenticate } from "@/lib/server/auth-actions";
 import { submitCleaningRequest } from "@/lib/server/cleaning-requests";
 import { saveContact } from "@/lib/server/contact";
@@ -57,8 +62,11 @@ export async function GET(
 ) {
   try {
     const path = (await params).path.join("/");
+    if (path === "support" || path.startsWith("support/")) return NextResponse.json(await supportGet(request, path), { headers: { "Cache-Control": "no-store" } });
     if (path === "catalogue") return NextResponse.json(await getCatalogue());
+    if (path === "cleaners") return NextResponse.json(isDemo() ? [] : await publicCleaners(new URL(request.url).searchParams.get("service") || ""));
     const session = await requireSession(path.startsWith("staff"));
+    if (/^bookings\/[^/]+\/records$/.test(path)) return NextResponse.json(await bookingRecords(path.split("/")[1]), { headers: { "Cache-Control": "no-store" } });
     if (path === "bookings")
       return NextResponse.json(await listBookings(session));
     if (path === "account/export") {
@@ -163,6 +171,8 @@ export async function POST(
     }
     checkOrigin(request);
     const body = await readBody(request);
+    if (path === "support" || path.startsWith("support/")) return NextResponse.json(await supportPost(request, path, body));
+    if (path.startsWith("admin/")) return NextResponse.json(await adminPost(path, body));
     if (path === "demo") {
       if (!isDemo()) throw new Error("NOT_FOUND");
       await rateLimit(request, "demo", 60);
@@ -192,6 +202,7 @@ export async function POST(
       const catalogue = await getCatalogue();
       const quote = calculateQuote(draft, catalogue);
       const booked = await reservations();
+      if (!isDemo()) return NextResponse.json(await Promise.all(catalogue.availability.windows.map(async w => ({ ...w, reason: (await cleanerAvailability({ ...draft, windowId: w.id }, quote)).reason }))));
       return NextResponse.json(
         catalogue.availability.windows.map((w) => ({
           ...w,
@@ -243,6 +254,7 @@ export async function POST(
     const session = await requireSession(
       path.startsWith("staff/") || path === "notifications/dispatch",
     );
+    if (/^bookings\/[^/]+\/(feedback|complaint|complaint-response|access)$/.test(path)) return NextResponse.json(await saveBookingRecord(request, path, body));
     if (path === "requests") {
       await rateLimit(request, `request:${session.user.id}`, 20);
       const booking = await submitCleaningRequest(session, cleaningRequestSchema.parse(body));
@@ -261,6 +273,7 @@ export async function POST(
       const value = z
         .object({
           action: z.enum([
+            "contact", "await_response", "resume_review", "start",
             "confirm",
             "reject",
             "propose",
@@ -269,6 +282,7 @@ export async function POST(
             "accept",
           ]),
           revision: z.number().int().positive(),
+          message: z.string().trim().min(5).max(1000).optional(),
           proposal: z
             .object({
               date: z.string(),
@@ -281,7 +295,7 @@ export async function POST(
         .parse(body);
       let proposal: Proposal | null = null;
       if (value.action === "propose") {
-        if (session.role !== "staff" || !value.proposal)
+        if (session.role === "customer" || !value.proposal)
           throw new Error("FORBIDDEN");
         const { booking } = await getBooking(id, session);
         const catalogue = await getCatalogue();
@@ -330,9 +344,18 @@ export async function POST(
         value.revision,
         value.action,
         proposal,
+        value.message,
       );
       await dispatchNotifications().catch(() => {});
       return NextResponse.json({ booking });
+    }
+    if (path === "account/onboarding") {
+      const value = z.object({ profile: profileSchema, address: addressSchema, next: z.string().optional() }).strict().parse(body);
+      if (isDemo()) throw new AppError("Use a connected account for onboarding.");
+      const { error } = await supabaseAdmin().rpc("complete_profile", { p_actor: session.user.id, p_profile: value.profile, p_address: value.address });
+      dbError(error);
+      await requireCompleteProfile(session);
+      return NextResponse.json({ redirect: safeDestination(value.next) });
     }
     if (path === "account/profile") {
       await updateProfile(session, profileSchema.parse(body));
@@ -351,22 +374,13 @@ export async function POST(
         } else
           state.addresses.push({
             ...value,
+            address: [value.line1, value.line2, value.city].filter(Boolean).join("\n"),
             id: randomUUID(),
             customer_id: session.user.id,
           });
       } else {
-        const db = supabaseAdmin();
-        const result = value.id
-          ? await db
-              .from("addresses")
-              .update({ ...value, updated_at: new Date().toISOString() })
-              .eq("id", value.id)
-              .eq("customer_id", session.user.id).select("id").maybeSingle()
-          : await db
-              .from("addresses")
-              .insert({ ...value, customer_id: session.user.id }).select("id").single();
-        dbError(result.error);
-        if (!result.data) throw new Error("NOT_FOUND");
+        const { error } = await supabaseAdmin().rpc("save_address", { p_actor: session.user.id, p_value: value });
+        dbError(error);
       }
       return NextResponse.json({ message: "Address saved." });
     }
@@ -378,13 +392,8 @@ export async function POST(
           (a) => a.id !== id || a.customer_id !== session.user.id,
         );
       } else {
-        const { data, error } = await supabaseAdmin()
-          .from("addresses")
-          .delete()
-          .eq("id", id)
-          .eq("customer_id", session.user.id).select("id").maybeSingle();
+        const { error } = await supabaseAdmin().rpc("remove_address", { p_actor: session.user.id, p_id: id });
         dbError(error);
-        if (!data) throw new Error("NOT_FOUND");
       }
       return NextResponse.json({ message: "Address removed." });
     }
@@ -431,7 +440,8 @@ export async function POST(
             : serviceSchema.parse(value);
       if (kind === "pricing") {
         const p = pricingSchema.parse(parsed);
-        p.demo = isDemo();
+        p.demo = true;
+        p.approved = false;
         if (isDemo()) {
           const state = await demoState();
           if (
@@ -450,7 +460,7 @@ export async function POST(
           const { error } = await supabaseAdmin().rpc("save_staff_settings", {
             p_actor: session.user.id,
             p_kind: kind,
-            p_value: { ...p, demo: false },
+            p_value: { ...p, demo: true, approved: false },
           });
           if (error?.code === "23505")
             throw new AppError(
@@ -587,7 +597,7 @@ export async function POST(
       }
       return NextResponse.json({
         message:
-          "Assignment saved. Capacity is based on configured team units; named cleaner scheduling is manual.",
+          "Assignment saved. The full team is checked again for each confirmed visit.",
       });
     }
     if (path === "staff/account-request") {

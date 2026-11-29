@@ -25,24 +25,26 @@ export const getSession = cache(async (): Promise<Session | null> => {
       .single(),
     db
       .from("staff_members")
-      .select("user_id")
+      .select("user_id,role,must_change_password,disabled_at")
       .eq("user_id", user.id)
       .maybeSingle(),
   ]);
   if (profileError || staffError)
     throw new Error("Unable to load your account. Please try again.");
-  return { user: profile, role: staff ? "staff" : "customer", demo: false };
+  return { user: { ...profile, email: user.email ?? profile.email }, role: staff && !staff.disabled_at ? staff.role : "customer", mustChangePassword: Boolean(staff && !staff.disabled_at && staff.must_change_password), demo: false };
 });
 export async function requireSession(staff = false) {
   const session = await getSession();
   if (!session) throw new Error("UNAUTHENTICATED");
-  if (staff && session.role !== "staff") throw new Error("FORBIDDEN");
+  if (staff && session.role === "customer") throw new Error("FORBIDDEN");
+  if (session.mustChangePassword) throw new Error("PASSWORD_CHANGE_REQUIRED");
   return session;
 }
 export async function requirePageSession(staff = false) {
   if (!isDemo() && !isConfigured()) redirect("/login");
   const session = await getSession();
-  if (!session) redirect(`/login?next=${staff ? "/staff" : "/dashboard"}`);
-  if (staff && session.role !== "staff") redirect("/dashboard");
+  if (!session) redirect(staff ? "/admin/login" : "/login?next=/dashboard");
+  if (staff && session.role === "customer") redirect("/dashboard");
+  if (session.mustChangePassword) redirect("/admin/change-password");
   return session;
 }

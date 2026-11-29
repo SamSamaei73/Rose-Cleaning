@@ -5,6 +5,11 @@ import { isDemo, siteUrl } from "./config";
 import { digest } from "./signing";
 import { supabaseAdmin } from "./supabase";
 const errors: Record<string, [number, string]> = {
+  PROFILE_INCOMPLETE: [409, "Complete your profile and default address before requesting a clean."],
+  PASSWORD_CHANGE_REQUIRED: [403, "Change your temporary password before continuing."],
+  NAMED_CLEANER_REQUIRED: [409, "The customer selected a specific cleaner. Ask the customer to change their request before replacing that cleaner."],
+  CANCELLATION_NOTICE: [409, "Please contact Rose to discuss cancellation within the configured notice period."],
+  CONVERSATION_CLOSED: [409, "This conversation is closed. Start a new conversation for more help."],
   IDEMPOTENCY_CONFLICT: [409, "This submission was already saved with different details. Start a new request to make changes."],
   INVALID_REQUEST: [400, "Check your service, property details and preferred date."],
   CLEANER_CONFLICT: [

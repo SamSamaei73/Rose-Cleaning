@@ -35,6 +35,8 @@ export const config = {
   matcher: [
     "/dashboard/:path*",
     "/staff/:path*",
+    "/admin/:path*",
+    "/complete-profile",
     "/book",
     "/login",
     "/signup",

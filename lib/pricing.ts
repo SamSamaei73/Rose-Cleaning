@@ -11,6 +11,12 @@ export function calculateQuote(
     throw new Error(
       "This service is not currently offered. Please choose another.",
     );
+  const options = service.form_config;
+  if (service.bookable === false) throw new Error("This service requires a quotation. Please contact Rose.");
+  if (options?.propertyTypes && !options.propertyTypes.includes(draft.propertyType)) throw new Error("Choose a supported property type.");
+  if (draft.frequency && !options?.frequencies?.includes(draft.frequency)) throw new Error("Choose an available frequency.");
+  if (draft.hours != null && (!options?.allowHours || draft.hours < (options.minHours ?? 1) || draft.hours > (options.maxHours ?? 12))) throw new Error("Choose supported cleaning hours.");
+  if (options?.extras && draft.extras.some(id => !options.extras!.includes(id))) throw new Error("This extra is not offered for the selected service.");
   const extras = draft.extras.map((id) => {
     const extra = catalogue.services.find(
       (s) => s.id === id && s.kind === "extra" && s.active,
@@ -30,9 +36,9 @@ export function calculateQuote(
     draft.bathrooms !== null &&
     extras.every((e) => pricing.extras[e.id]);
   const baseMinutes = priced
-    ? rate.baseMinutes +
+    ? (draft.hours != null ? draft.hours * 60 : rate.baseMinutes +
       (draft.bedrooms ?? 0) * rate.bedroomMinutes +
-      (draft.bathrooms ?? 0) * rate.bathroomMinutes
+      (draft.bathrooms ?? 0) * rate.bathroomMinutes)
     : (service.duration_minutes ?? 0);
   const durationMinutes =
     baseMinutes +
@@ -71,6 +77,14 @@ export function calculateQuote(
         totalPence: a.pence,
       })),
     );
+  if (priced) {
+    for (const adjustment of pricing.dateAdjustments ?? []) {
+      if (draft.date && (adjustment.dates?.includes(draft.date) || adjustment.weekdays?.includes(new Date(`${draft.date}T12:00:00Z`).getUTCDay())))
+        lines.push({ label: adjustment.label, quantity: 1, unitPence: adjustment.pence, totalPence: adjustment.pence });
+    }
+    const frequencyPence = draft.frequency ? pricing.frequencyAdjustments?.[draft.frequency] : undefined;
+    if (frequencyPence != null) lines.push({ label: `${draft.frequency} adjustment`, quantity: 1, unitPence: frequencyPence, totalPence: frequencyPence });
+  }
   const totalPence = priced
     ? lines.reduce((sum, l) => sum + (l.totalPence ?? 0), 0)
     : null;
