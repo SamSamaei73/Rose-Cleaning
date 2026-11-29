@@ -155,7 +155,7 @@ export const authSchema = z.discriminatedUnion("action", [
   z
     .object({
       action: z.literal("login"),
-      email: z.email().max(254),
+      email: z.string().trim().toLowerCase().pipe(z.email().max(254)),
       password: z.string().min(1).max(200),
       next: z.string().max(500).optional(),
     })

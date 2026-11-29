@@ -7,6 +7,7 @@ import type { Session } from "../types";
 import { isConfigured, isDemo } from "./config";
 import { demoSession } from "./demo";
 import { supabaseServer } from "./supabase";
+import { accountUnavailable, missingSession } from "./auth-failures";
 export const getSession = cache(async (): Promise<Session | null> => {
   if (isDemo()) return demoSession();
   if (!isConfigured()) return null;
@@ -15,7 +16,11 @@ export const getSession = cache(async (): Promise<Session | null> => {
     data: { user },
     error,
   } = await db.auth.getUser();
-  if (error || !user || !user.email_confirmed_at) return null;
+  if (error) {
+    if (missingSession(error)) return null;
+    throw accountUnavailable("session", error);
+  }
+  if (!user || !user.email_confirmed_at) return null;
   const [
     { data: profile, error: profileError },
     { data: staff, error: staffError },
@@ -31,8 +36,8 @@ export const getSession = cache(async (): Promise<Session | null> => {
       .eq("user_id", user.id)
       .maybeSingle(),
   ]);
-  if (profileError || staffError)
-    throw new Error("Unable to load your account. Please try again.");
+  if (profileError) throw accountUnavailable("profile", profileError);
+  if (staffError) throw accountUnavailable("staff-role", staffError);
   return {
     user: { ...profile, email: user.email ?? profile.email },
     role: staff && !staff.disabled_at ? staff.role : "customer",
