@@ -90,7 +90,7 @@ export function BookingActions({
             className="btn secondary"
             onClick={() => setProposing(!proposing)}
           >
-            {proposing ? "Close proposal" : "Propose an alternative"}
+            {proposing ? "Close proposal" : "Reschedule / revise quote"}
           </button>
         )}
         {staff &&
@@ -162,6 +162,7 @@ export function BookingActions({
           "contacting_customer",
         ].includes(booking.status) && (
           <form
+            method="post"
             className="stack"
             onSubmit={async (e) => {
               e.preventDefault();
@@ -194,6 +195,7 @@ export function BookingActions({
         )}
       {staff && proposing && (
         <form
+          method="post"
           className="card stack"
           style={{ background: "var(--pale)" }}
           onSubmit={async (e) => {
@@ -331,6 +333,7 @@ export function BookingActions({
         <>
           {active && (
             <form
+              method="post"
               className="stack"
               onSubmit={async (e) => {
                 e.preventDefault();
@@ -383,6 +386,7 @@ export function BookingActions({
             </form>
           )}
           <form
+            method="post"
             className="stack"
             onSubmit={async (e) => {
               e.preventDefault();

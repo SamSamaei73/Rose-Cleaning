@@ -5,6 +5,15 @@ import { isDemo, siteUrl } from "./config";
 import { digest } from "./signing";
 import { supabaseAdmin } from "./supabase";
 const errors: Record<string, [number, string]> = {
+  INVALID_PAYMENT: [400, "Enter a valid payment amount and method."],
+  INVALID_PAYMENT_DATE: [
+    400,
+    "The payment received date cannot be in the future.",
+  ],
+  PAYMENT_EXCEEDS_BALANCE: [
+    409,
+    "This amount exceeds the current outstanding balance. Refresh the record and check the payment.",
+  ],
   PROFILE_INCOMPLETE: [
     409,
     "Complete your profile and default address before requesting a clean.",

@@ -77,7 +77,9 @@ export function AuthForm({
           : ""
       : "";
   return (
-    <div className={`${styles.layout}${isEntry ? "" : ` ${styles.compact}`}`}>
+    <div
+      className={`${staff ? "staff-auth " : ""}${styles.layout}${isEntry ? "" : ` ${styles.compact}`}`}
+    >
       <div className={styles.stage}>
         {isEntry && (
           <div className={styles.welcome}>
@@ -126,6 +128,7 @@ export function AuthForm({
             </div>
           )}
           <form
+            method="post"
             className="stack"
             onSubmit={async (event) => {
               event.preventDefault();
@@ -343,7 +346,7 @@ export function AuthForm({
                 {busy && !googleBusy ? "Please wait…" : c.button}
               </button>
             )}
-            {(kind === "login" || kind === "signup") && (
+            {!staff && (kind === "login" || kind === "signup") && (
               <>
                 <div className="auth-divider">
                   <span>or</span>
@@ -459,7 +462,9 @@ export function AuthForm({
             </div>
           )}
           <div className="auth-bottom">
-            {kind === "login" ? (
+            {staff ? (
+              <Link href="/">Back to Rose website</Link>
+            ) : kind === "login" ? (
               <>
                 New to Rose?{" "}
                 <Link

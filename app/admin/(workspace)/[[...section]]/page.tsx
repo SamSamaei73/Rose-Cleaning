@@ -1,3 +1,6 @@
+import geography from "@/data/london-boroughs.json";
+import { money } from "@/lib/pricing";
+import { paymentLabel } from "@/lib/payments";
 import { OperationalBookingTable } from "@/components/admin/booking-table";
 import { AdminFilters } from "@/components/admin/filters";
 import Link from "@/components/app-link";
@@ -10,14 +13,14 @@ import { BookingDetail } from "@/components/booking-detail";
 import { CatalogueEditor } from "@/components/catalogue-editor";
 import { OperationsSettings } from "@/components/operations-settings";
 import { SupportInbox } from "@/components/support-inbox";
-import { CleanerEditor, type CleanerRecord } from "@/components/cleaner-editor";
+import { CleanersPage } from "@/components/admin/cleaners-page";
 import { StaffRoleEditor } from "@/components/staff-role-editor";
 import { PaymentRecords } from "@/components/payment-records";
 import { ActionButton } from "@/components/ui";
 import { AdminOverview } from "@/components/admin/overview";
 import { statusLabels } from "@/lib/status";
 import type { Booking, BookingStatus } from "@/lib/types";
-import { londonDate, dateLabel } from "@/lib/scheduling";
+import { londonDate } from "@/lib/scheduling";
 import OutboxPage from "@/app/(public)/staff/outbox/page";
 
 function cleanerName(value: unknown): string {
@@ -31,6 +34,7 @@ function cleanerName(value: unknown): string {
     .join(", ");
 }
 type Filters = {
+  conversation?: string;
   area?: string;
   days?: string;
   q?: string;
@@ -128,7 +132,14 @@ export default async function AdminPage({
     return (
       <>
         <h1>Messages</h1>
-        <SupportInbox />
+        <SupportInbox
+          key={filters.conversation}
+          initialConversation={
+            filters.conversation && /^[a-f0-9-]{36}$/.test(filters.conversation)
+              ? filters.conversation
+              : ""
+          }
+        />
       </>
     );
   if (section === "outbox") return <OutboxPage />;
@@ -158,55 +169,15 @@ export default async function AdminPage({
         )}
       </>
     );
-  if (section === "cleaners") {
-    const result = await db
-      .from("cleaners")
-      .select("*", { count: "exact" })
-      .order("name")
-      .range(page * 20, page * 20 + 19);
-    dbError(result.error);
-    const exceptions = await db
-      .from("cleaner_exceptions")
-      .select("*,cleaners(display_name)")
-      .order("starts_at", { ascending: false })
-      .range(page * 20, page * 20 + 19);
-    dbError(exceptions.error);
+  if (section === "cleaners")
     return (
-      <>
-        <h1>Rose cleaners</h1>
-        <p>
-          Internal team records. Cleaners do not have customer accounts or
-          dashboards.
-        </p>
-        <CleanerEditor
-          cleaners={result.data as CleanerRecord[]}
-          services={(await getCatalogue(true)).services}
-          superAdmin={session.role === "super_admin"}
-        />
-        <Pager
-          page={page}
-          count={result.count || 0}
-          path="/admin/cleaners"
-          filters={filters}
-        />
-        <h2 className="sub-heading">Availability exceptions</h2>
-        {exceptions.data?.map((e) => (
-          <p className="card" key={e.id}>
-            {e.cleaners?.display_name} ·{" "}
-            {new Date(e.starts_at).toLocaleString("en-GB", {
-              timeZone: "Europe/London",
-            })}{" "}
-            –{" "}
-            {new Date(e.ends_at).toLocaleString("en-GB", {
-              timeZone: "Europe/London",
-            })}
-            <br />
-            {e.reason}
-          </p>
-        ))}
-      </>
+      <CleanersPage
+        id={segments[1]}
+        page={page}
+        q={q}
+        status={filters.status}
+      />
     );
-  }
   if (section === "settings") {
     const [cleaners, requests, profiles] = await Promise.all([
       db.from("cleaners").select("*").limit(100),
@@ -397,6 +368,13 @@ export default async function AdminPage({
       conversations,
       completed,
     ].forEach((r) => dbError(r.error));
+    const customerBalance = await db
+      .from("customer_balances")
+      .select("*")
+      .eq("customer_id", id)
+      .maybeSingle();
+    dbError(customerBalance.error);
+    const balance = customerBalance.data;
     return (
       <div className="stack">
         <h1>{profile.data.full_name || "Customer"}</h1>
@@ -431,7 +409,32 @@ export default async function AdminPage({
           filters={filters}
         />
         <h2>Payments</h2>
-        <PaymentRecords payments={payments.data || []} />
+        {balance && (
+          <section className="card stack">
+            <span className="status">{paymentLabel(balance)}</span>
+            <div className="payment-totals">
+              <div>
+                <small>Total amount due</small>
+                <strong>{money(balance.total_pence)}</strong>
+              </div>
+              <div>
+                <small>Received</small>
+                <strong>{money(balance.received_pence)}</strong>
+              </div>
+              <div>
+                <small>Outstanding</small>
+                <strong>{money(balance.outstanding_pence)}</strong>
+              </div>
+            </div>
+            <p className="small">
+              All booking quotes · Test payments excluded.{" "}
+              {balance.unquoted_bookings > 0 &&
+                `${balance.unquoted_bookings} bookings still require a quote.`}{" "}
+              Open a booking to record an offline payment.
+            </p>
+          </section>
+        )}
+        <PaymentRecords payments={payments.data || []} staff />
         <h2>Private feedback</h2>
         {feedback.data?.map((f) => (
           <p className="card" key={f.id}>
@@ -484,7 +487,10 @@ export default async function AdminPage({
         <AdminFilters />
         {filters.area && (
           <p className="notice">
-            Area filter: {filters.area}.{" "}
+            Area filter:{" "}
+            {geography.areas.find((a) => a.code === filters.area)?.name ||
+              "Unmapped / outside London"}
+            .{" "}
             <Link className="text-link" href="/admin/customers">
               Show all customers
             </Link>
@@ -497,6 +503,7 @@ export default async function AdminPage({
                 <th>Name</th>
                 <th>Email</th>
                 <th>Phone</th>
+                <th>Area</th>
               </tr>
             </thead>
             <tbody>
@@ -512,6 +519,12 @@ export default async function AdminPage({
                   </td>
                   <td>{c.email}</td>
                   <td>{c.phone}</td>
+                  <td>
+                    {geography.areas.find((a) => a.code === c.area_code)
+                      ?.name ||
+                      c.mapping_note ||
+                      "Unmapped"}
+                  </td>
                 </tr>
               ))}
             </tbody>

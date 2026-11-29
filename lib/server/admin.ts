@@ -7,6 +7,14 @@ const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 export const cleanerSchema = z
   .object({
     id: z.uuid().optional(),
+    status: z.enum(["active", "onboarding", "inactive"]).optional(),
+    phone: z.string().trim().max(30).default(""),
+    email: z.union([z.email(), z.literal("")]).default(""),
+    address: z.string().trim().max(1000).default(""),
+    operational_notes: z.string().trim().max(3000).default(""),
+    employment_arrangement: z
+      .enum(["unconfirmed", "employee", "self_employed", "agency"])
+      .default("unconfirmed"),
     name: z.string().trim().min(2).max(100),
     display_name: z.string().trim().min(2).max(80),
     active: z.boolean(),
@@ -40,14 +48,58 @@ export const cleanerSchema = z
 export async function adminPost(path: string, body: unknown) {
   const session = await requireSession(true);
   const db = supabaseAdmin();
+  if (path === "admin/notifications/read") {
+    const value = z
+      .union([
+        z.object({ id: z.uuid() }).strict(),
+        z.object({ before: z.iso.datetime({ offset: true }) }).strict(),
+      ])
+      .parse(body);
+    const result = await db.rpc("read_staff_alerts", {
+      p_actor: session.user.id,
+      p_id: "id" in value ? value.id : null,
+      p_before: "before" in value ? value.before : null,
+    });
+    dbError(result.error);
+    return { message: "Read state saved." };
+  }
+  if (path === "admin/offline-payment") {
+    const value = z
+      .object({
+        booking_id: z.uuid(),
+        idempotency_key: z.uuid(),
+        amount_pence: z.number().int().min(1).max(10000000),
+        received_at: z.iso.datetime({ offset: true }),
+        method: z.enum([
+          "cash",
+          "bank_transfer",
+          "cheque",
+          "external_card",
+          "other",
+        ]),
+        reference: z.string().trim().max(150),
+        note: z.string().trim().max(1000),
+      })
+      .strict()
+      .parse(body);
+    const result = await db.rpc("record_offline_payment", {
+      p_actor: session.user.id,
+      p_value: value,
+    });
+    dbError(result.error);
+    return {
+      message: "Offline payment recorded. No charge was made.",
+      id: result.data,
+    };
+  }
   if (path === "admin/cleaners") {
     const value = cleanerSchema.parse(body);
-    const { error } = await db.rpc("save_cleaner", {
+    const { data, error } = await db.rpc("save_cleaner", {
       p_actor: session.user.id,
       p_value: value,
     });
     dbError(error);
-    return { message: "Cleaner details saved." };
+    return { message: "Cleaner details saved.", id: data };
   }
   if (path === "admin/cleaner-exception") {
     const value = z
@@ -69,6 +121,29 @@ export async function adminPost(path: string, body: unknown) {
     });
     dbError(error);
     return { message: "Unavailable period saved." };
+  }
+  if (path === "admin/cleaner-check") {
+    if (session.role !== "super_admin") throw new Error("FORBIDDEN");
+    const value = z
+      .object({
+        cleaner_id: z.uuid(),
+        kind: z.string().trim().min(3).max(150),
+        outcome: z.enum(["recorded", "follow_up_required", "not_applicable"]),
+        checked_on: z.iso.date(),
+        follow_up_on: z.union([z.iso.date(), z.literal("")]),
+        note: z.string().trim().min(5).max(2000),
+      })
+      .strict()
+      .parse(body);
+    const result = await db.rpc("record_cleaner_check", {
+      p_actor: session.user.id,
+      p_value: value,
+    });
+    dbError(result.error);
+    return {
+      message:
+        "Check recorded. This is an internal record, not a legal certification.",
+    };
   }
   if (path === "admin/archive") {
     if (session.role !== "super_admin") throw new Error("FORBIDDEN");

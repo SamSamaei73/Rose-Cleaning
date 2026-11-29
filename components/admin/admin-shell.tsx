@@ -1,4 +1,5 @@
 "use client";
+import { StaffNotifications, type NotificationFeed } from "./notifications";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import {
@@ -8,7 +9,6 @@ import {
   Sparkles,
   Users,
   Layers,
-  MessageSquare,
   UserRound,
   ArrowUpRight,
 } from "lucide-react";
@@ -27,11 +27,13 @@ const items = [
 ];
 export function AdminShell({
   session,
-  unreadMessages,
+  notifications,
+  localDevelopment,
   children,
 }: {
   session: Session;
-  unreadMessages: number;
+  notifications: NotificationFeed;
+  localDevelopment: boolean;
   children: React.ReactNode;
 }) {
   const path = usePathname();
@@ -86,20 +88,15 @@ export function AdminShell({
             <span className="admin-wordmark">
               ROSE <span>OPERATIONS</span>
             </span>
-            <p className="admin-current">{title}</p>
+            <p className="admin-current">
+              {title}{" "}
+              {localDevelopment && (
+                <small className="local-label">Local development</small>
+              )}
+            </p>
           </div>
           <div className="admin-header-actions">
-            <Link
-              className="admin-icon-button"
-              href="/admin/support"
-              aria-label={`Messages${unreadMessages ? `, ${unreadMessages} unread` : ""}`}
-              title="Messages"
-            >
-              <MessageSquare size={20} />
-              {unreadMessages > 0 && (
-                <span className="admin-badge">{unreadMessages}</span>
-              )}
-            </Link>
+            <StaffNotifications initial={notifications} />
             <details className="admin-account">
               <summary className="admin-icon-button" aria-label="Staff account">
                 <UserRound size={20} />

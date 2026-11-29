@@ -1,3 +1,4 @@
+import { BookingPayments } from "./booking-payments";
 import Link from "@/components/app-link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, CheckCircle2 } from "lucide-react";
@@ -275,6 +276,7 @@ export async function BookingDetail({
             : "Not recorded"}
         </p>
       </section>
+      {!isDemo() && <BookingPayments id={b.id} staff={staff} />}
       {!isDemo() && (
         <BookingPrivate
           id={b.id}
