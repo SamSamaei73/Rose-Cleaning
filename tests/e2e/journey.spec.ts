@@ -4,7 +4,7 @@ import {
   type Page,
   type APIRequestContext,
 } from "@playwright/test";
-import { waitForPageReady } from "./page-ready";
+import { waitForPageReady, selectAvailabilityDate } from "./page-ready";
 const origin = "http://localhost:3005";
 const futureDate = (days = 7) => {
   const d = new Date(Date.now() + days * 86400000);
@@ -74,9 +74,7 @@ test("public request draft survives sign-in; staff confirms; customer sees real 
     .fill("Please focus on the kitchen. Fictional browser test.");
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   const date = futureDate();
-  if (date.slice(0, 7) !== new Date().toISOString().slice(0, 7))
-    await page.getByRole("button", { name: "Next month" }).click();
-  await page.getByRole("button", { name: date, exact: true }).click();
+  await selectAvailabilityDate(page, date);
   await page.getByRole("button", { name: /Morning.*09:00/ }).click();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(
@@ -104,13 +102,13 @@ test("public request draft survives sign-in; staff confirms; customer sees real 
   await page
     .getByRole("button", { name: "Confirm request", exact: true })
     .click();
-  await expect(page.locator(".portal-heading .status")).toHaveText("Confirmed");
+  await expect(page.locator(".portal-heading .status")).toHaveText("Booking confirmed");
   await page
     .getByRole("button", { name: "Customer demo", exact: true })
     .click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.goto(`/dashboard/bookings/${id}`);
-  await expect(page.locator(".portal-heading .status")).toHaveText("Confirmed");
+  await expect(page.locator(".portal-heading .status")).toHaveText("Booking confirmed");
   await expect(
     page.getByText("Rose confirmed the requested visit and quotation."),
   ).toBeVisible();
@@ -255,7 +253,7 @@ test("a changed arrangement requires customer acceptance and then supports cance
   await page
     .getByRole("button", { name: "Accept proposed arrangement" })
     .click();
-  await expect(page.locator(".portal-heading .status")).toHaveText("Confirmed");
+  await expect(page.locator(".portal-heading .status")).toHaveText("Booking confirmed");
   await expect(page.getByText("£88", { exact: true }).first()).toBeVisible();
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Cancel visit" }).click();
@@ -355,7 +353,7 @@ test("mobile navigation, all public routes and progressive form stay within the 
     .locator(".dashboard-welcome")
     .getByRole("link", { name: "Request a clean", exact: true })
     .click();
-  await expect(page).toHaveURL(/\/dashboard\/book\?service=regular$/);
+  await expect(page).toHaveURL(/\/dashboard\/services\/regular$/);
   // Wait for the saved draft to restore before entering new property details.
   await expect(
     page.getByRole("button", { name: "Continue", exact: true }),
@@ -372,7 +370,7 @@ test("mobile navigation, all public routes and progressive form stay within the 
   await noOverflow(page);
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await noOverflow(page);
-  await expect(page.getByRole("button", { name: "Next month" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Next week" })).toBeVisible();
 });
 
 test("profile, saved address and deletion request persist with truthful account status", async ({
@@ -382,6 +380,7 @@ test("profile, saved address and deletion request persist with truthful account 
   await page.goto("/dashboard/settings");
   await waitForPageReady(page);
   await page.getByLabel("Full name", { exact: true }).fill("Jordan Fictional");
+  await page.getByLabel("Contact phone", { exact: true }).fill("07700900001");
   await page.getByRole("button", { name: "Save profile", exact: true }).click();
   await expect(page.locator("main").getByRole("status")).toContainText("Profile saved.");
   await expect(
@@ -391,11 +390,12 @@ test("profile, saved address and deletion request persist with truthful account 
   await page.getByLabel("Address name").fill("Fictional home");
   await page.getByLabel("Postcode", { exact: true }).fill("SW1A 1AA");
   await page
-    .getByLabel("Full address", { exact: true })
+    .getByLabel("Address line 1", { exact: true })
     .fill("Apartment 18, Fictional Test Building, 123 Example Road, London");
+  await page.getByLabel("Town / city", { exact: true }).fill("London");
   await page.getByRole("button", { name: "Save address", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "Fictional home", exact: true }),
+    page.getByRole("heading", { name: "Fictional home · Default", exact: true }),
   ).toBeVisible();
   const exported = await (await page.request.get("/api/account/export")).json();
   expect(exported.profile.full_name).toBe("Jordan Fictional");
