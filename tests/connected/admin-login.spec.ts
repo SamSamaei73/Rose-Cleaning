@@ -64,7 +64,11 @@ test("staff can sign in through either local address and complete first-use pass
             .click();
         }
         await expect(page).toHaveURL(`${origin}/admin`, { timeout: 30000 });
-        await expect(page.locator("h1")).toHaveText("Rose operations");
+        await expect(page.locator("h1")).toHaveText("Overview");
+        await expect(page.locator("footer")).toHaveCount(0);
+        await expect(page.getByRole("navigation", {name:"Staff navigation"}).getByRole("link")).toHaveCount(6);
+        await expect(page.getByRole("heading", {name:"Customers across London"})).toBeVisible();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
         await page.reload();
         await expect(page).toHaveURL(`${origin}/admin`);
         const state = await db

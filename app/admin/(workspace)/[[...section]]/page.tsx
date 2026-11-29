@@ -1,3 +1,5 @@
+import { OperationalBookingTable } from "@/components/admin/booking-table";
+import { AdminFilters } from "@/components/admin/filters";
 import Link from "@/components/app-link";
 import { notFound } from "next/navigation";
 import { requirePageSession } from "@/lib/server/auth";
@@ -5,7 +7,6 @@ import { supabaseServer } from "@/lib/server/supabase";
 import { dbError } from "@/lib/server/http";
 import { getCatalogue } from "@/lib/server/repository";
 import { BookingDetail } from "@/components/booking-detail";
-import { Status } from "@/components/booking-list";
 import { CatalogueEditor } from "@/components/catalogue-editor";
 import { OperationsSettings } from "@/components/operations-settings";
 import { SupportInbox } from "@/components/support-inbox";
@@ -13,7 +14,7 @@ import { CleanerEditor, type CleanerRecord } from "@/components/cleaner-editor";
 import { StaffRoleEditor } from "@/components/staff-role-editor";
 import { PaymentRecords } from "@/components/payment-records";
 import { ActionButton } from "@/components/ui";
-import { unreadSupport } from "@/lib/server/account-records";
+import { AdminOverview } from "@/components/admin/overview";
 import { statusLabels } from "@/lib/status";
 import type { Booking, BookingStatus } from "@/lib/types";
 import { londonDate, dateLabel } from "@/lib/scheduling";
@@ -30,6 +31,8 @@ function cleanerName(value: unknown): string {
     .join(", ");
 }
 type Filters = {
+  area?: string;
+  days?: string;
   q?: string;
   page?: string;
   status?: string;
@@ -67,74 +70,23 @@ function Pager({
     </nav>
   );
 }
-function Search({
-  filters,
-  bookings = false,
-}: {
-  filters: Filters;
-  bookings?: boolean;
-}) {
+async function BookingRows({ bookings }: { bookings: Booking[] }) {
+  const db = await supabaseServer();
+  const [catalogue, cleaners] = await Promise.all([
+    getCatalogue(),
+    db
+      .from("cleaners")
+      .select("id,name,active")
+      .is("archived_at", null)
+      .order("name"),
+  ]);
+  dbError(cleaners.error);
   return (
-    <form className="filter-bar">
-      <label>
-        Search
-        <input
-          name="q"
-          defaultValue={filters.q}
-          maxLength={80}
-          placeholder="Name or email"
-        />
-      </label>
-      {bookings && (
-        <label>
-          Status
-          <select name="status" defaultValue={filters.status || ""}>
-            <option value="">All statuses</option>
-            {Object.entries(statusLabels).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      <button className="btn secondary">Apply filters</button>
-    </form>
-  );
-}
-function BookingRows({ bookings }: { bookings: Booking[] }) {
-  return (
-    <div style={{ overflowX: "auto" }}>
-      <table>
-        <thead>
-          <tr>
-            <th>Reference / customer</th>
-            <th>Service / date</th>
-            <th>Status</th>
-          </tr>
-        </thead>
-        <tbody>
-          {bookings.map((b) => (
-            <tr key={b.id}>
-              <td>
-                <Link className="text-link" href={`/admin/bookings/${b.id}`}>
-                  {b.id.slice(0, 8)} · {b.customer_name}
-                </Link>
-              </td>
-              <td>
-                {b.quote.service}
-                <br />
-                {dateLabel(b.draft.date)}
-              </td>
-              <td>
-                <Status status={b.status} />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {!bookings.length && <p className="card">No matching bookings.</p>}
-    </div>
+    <OperationalBookingTable
+      bookings={bookings}
+      catalogue={catalogue}
+      cleaners={cleaners.data || []}
+    />
   );
 }
 export default async function AdminPage({
@@ -165,7 +117,11 @@ export default async function AdminPage({
             Change password
           </Link>
         </section>
-        {session.role === "super_admin" && <Link className="btn secondary" href="/admin/settings">Manage staff access & operational configuration</Link>}
+        {session.role === "super_admin" && (
+          <Link className="btn secondary" href="/admin/settings">
+            Manage staff access & operational configuration
+          </Link>
+        )}
       </div>
     );
   if (section === "support")
@@ -511,17 +467,29 @@ export default async function AdminPage({
   }
   if (section === "customers") {
     let query = db
-      .from("profiles")
-      .select("id,full_name,email,phone", { count: "exact" })
+      .from("admin_customers")
+      .select("id,full_name,email,phone,area_code,mapping_note", {
+        count: "exact",
+      })
       .order("created_at", { ascending: false })
       .range(page * 20, page * 20 + 19);
     if (q) query = query.or(`full_name.ilike.%${q}%,email.ilike.%${q}%`);
+    if (filters.area && /^(unmapped|E090000[0-9]{2})$/.test(filters.area))
+      query = query.eq("area_code", filters.area);
     const result = await query;
     dbError(result.error);
     return (
       <>
         <h1>Customers</h1>
-        <Search filters={filters} />
+        <AdminFilters />
+        {filters.area && (
+          <p className="notice">
+            Area filter: {filters.area}.{" "}
+            <Link className="text-link" href="/admin/customers">
+              Show all customers
+            </Link>
+          </p>
+        )}
         <div style={{ overflowX: "auto" }}>
           <table>
             <thead>
@@ -590,20 +558,7 @@ export default async function AdminPage({
     return (
       <>
         <h1>Team calendar</h1>
-        <form className="actions">
-          <label>
-            From
-            <input type="date" name="from" defaultValue={from} />
-          </label>
-          <label>
-            View
-            <select name="view" defaultValue={filters.view || "week"}>
-              <option value="day">Day</option>
-              <option value="week">Week</option>
-            </select>
-          </label>
-          <button className="btn secondary">Show schedule</button>
-        </form>
+        <AdminFilters schedule />
         <p>
           Europe/London · Confirmed allocations reserve every required team
           member. Pending requests do not reserve a slot.
@@ -648,7 +603,7 @@ export default async function AdminPage({
     return (
       <>
         <h1>Bookings</h1>
-        <Search filters={filters} bookings />
+        <AdminFilters bookings />
         <BookingRows bookings={result.data || []} />
         <Pager
           page={page}
@@ -660,64 +615,12 @@ export default async function AdminPage({
     );
   }
   if (section !== "overview") notFound();
-  const [pending, today, active, support, queue] = await Promise.all([
-    db
-      .from("bookings")
-      .select("id", { count: "exact", head: true })
-      .in("status", [
-        "pending",
-        "pending_confirmation",
-        "pending_review",
-        "contacting_customer",
-      ]),
-    db
-      .from("bookings")
-      .select("id", { count: "exact", head: true })
-      .eq("draft->>date", londonDate())
-      .in("status", ["confirmed", "in_progress"]),
-    db
-      .from("bookings")
-      .select("id", { count: "exact", head: true })
-      .eq("status", "in_progress"),
-    db
-      .from("support_conversations")
-      .select("id", { count: "exact", head: true })
-      .eq("status", "open"),
-    db
-      .from("bookings")
-      .select("*")
-      .in("status", [
-        "pending",
-        "pending_confirmation",
-        "pending_review",
-        "contacting_customer",
-        "awaiting_customer",
-      ])
-      .order("created_at")
-      .limit(20),
-  ]);
-  [pending, today, active, support, queue].forEach((r) => dbError(r.error));
-  const unread = await unreadSupport(session, true);
   return (
-    <>
-      <h1>Rose operations</h1>
-      <p>Review requests and follow today’s work.</p>
-      <div className="metrics">
-        {[
-          ["Awaiting review", pending.count],
-          ["Today’s jobs", today.count],
-          ["Cleaning in progress", active.count],
-          ["Unread support messages", unread],
-          ["Open support conversations", support.count],
-        ].map(([label, value]) => (
-          <div className="metric" key={label}>
-            <span className="metric-label">{label}</span>
-            <strong>{value || 0}</strong>
-          </div>
-        ))}
-      </div>
-      <h2 className="sub-heading">Request queue</h2>
-      <BookingRows bookings={queue.data || []} />
-    </>
+    <AdminOverview
+      days={
+        [7, 30, 90].includes(Number(filters.days)) ? Number(filters.days) : 30
+      }
+      table={(bookings) => <BookingRows bookings={bookings} />}
+    />
   );
 }

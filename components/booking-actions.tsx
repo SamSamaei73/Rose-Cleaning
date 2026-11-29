@@ -12,13 +12,15 @@ export function BookingActions({
   staff,
   catalogue,
   cleaners = [],
+  initiallyProposing = false,
 }: {
   booking: Booking;
   staff: boolean;
   catalogue: Catalogue;
   cleaners?: Cleaner[];
+  initiallyProposing?: boolean;
 }) {
-  const [proposing, setProposing] = useState(false),
+  const [proposing, setProposing] = useState(initiallyProposing),
     [error, setError] = useState(""),
     [message, setMessage] = useState(""),
     [submitting, setBusy] = useState(false);
@@ -103,9 +105,9 @@ export function BookingActions({
             <ActionButton
               path={`bookings/${booking.id}/action`}
               body={{ ...base, action: "reject" }}
-              confirmMessage="Reject this request and record the decision for the customer?"
+              confirmMessage="Decline this request and record the decision for the customer?"
             >
-              Reject request
+              Decline request
             </ActionButton>
           )}
         {staff && booking.status === "in_progress" && (
@@ -289,7 +291,30 @@ export function BookingActions({
               maxLength={1000}
             />
           </div>
-          <div className="grid-2"><label>Agreed duration (minutes)<input name="duration" type="number" min={15} max={720} required defaultValue={booking.quote.durationMinutes || undefined} /></label><label>Required cleaners<input name="teamSize" type="number" min={1} max={10} required defaultValue={booking.quote.teamSize} /></label></div>
+          <div className="grid-2">
+            <label>
+              Agreed duration (minutes)
+              <input
+                name="duration"
+                type="number"
+                min={15}
+                max={720}
+                required
+                defaultValue={booking.quote.durationMinutes || undefined}
+              />
+            </label>
+            <label>
+              Required cleaners
+              <input
+                name="teamSize"
+                type="number"
+                min={1}
+                max={10}
+                required
+                defaultValue={booking.quote.teamSize}
+              />
+            </label>
+          </div>
           <label className="check-label">
             <input type="checkbox" required />
             <span>
@@ -304,50 +329,59 @@ export function BookingActions({
       )}
       {staff && (
         <>
-          <form
-            className="stack"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              setError("");
-              setBusy(true);
-              const form = new FormData(e.currentTarget);
-              try {
-                const result = await api<{ message: string }>("staff/assign", {
-                  bookingId: booking.id,
-                  cleanerId: form.get("cleaner") || null,
-                });
-                setMessage(result.message);
-                startRefresh(() => router.refresh());
-              } catch (e) {
-                setError((e as Error).message);
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            <div className="field">
-              <label htmlFor="cleaner">Internal cleaner assignment</label>
-              <select
-                id="cleaner"
-                name="cleaner"
-                defaultValue={booking.cleaner_id || ""}
-              >
-                <option value="">Unassigned</option>
-                {cleaners
-                  .filter((c) => c.active)
-                  .map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-              </select>
-            </div>
-            <div>
-              <button className="btn secondary small" disabled={busy}>
-                Save assignment
-              </button>
-            </div>
-          </form>
+          {active && (
+            <form
+              className="stack"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setError("");
+                setBusy(true);
+                const form = new FormData(e.currentTarget);
+                try {
+                  const result = await api<{ message: string }>(
+                    "staff/assign",
+                    {
+                      bookingId: booking.id,
+                      cleanerId: form.get("cleaner") || null,
+                    },
+                  );
+                  setMessage(result.message);
+                  startRefresh(() => router.refresh());
+                } catch (e) {
+                  setError((e as Error).message);
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              <p className="small">
+                Availability is rechecked for every team member. A
+                customer-selected cleaner cannot be silently replaced.
+              </p>
+              <div className="field">
+                <label htmlFor="cleaner">Cleaner assignment</label>
+                <select
+                  id="cleaner"
+                  name="cleaner"
+                  defaultValue={booking.cleaner_id || ""}
+                >
+                  <option value="">Unassigned</option>
+                  {cleaners
+                    .filter((c) => c.active)
+                    .map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                </select>
+              </div>
+              <div>
+                <button className="btn secondary small" disabled={busy}>
+                  Save assignment
+                </button>
+              </div>
+            </form>
+          )}
           <form
             className="stack"
             onSubmit={async (e) => {
