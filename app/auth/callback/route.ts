@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/server/supabase";
 import type { EmailOtpType } from "@supabase/supabase-js";
+import { getSession } from "@/lib/server/auth";
+import { customerDestination } from "@/lib/server/onboarding";
 import { siteUrl } from "@/lib/server/config";
 import { finishGoogleSignIn } from "@/lib/server/google-auth";
 export async function GET(request: Request) {
@@ -12,7 +14,7 @@ export async function GET(request: Request) {
       ? "/reset-password"
       : url.searchParams.get("next") || "/dashboard";
   const safe =
-    /^\/(dashboard|book|staff|reset-password)(\/|\?|$)/.test(next) &&
+    /^\/(dashboard|book|staff|admin|reset-password)(\/|\?|$)/.test(next) &&
     !next.includes("\\")
       ? next
       : "/dashboard";
@@ -31,7 +33,17 @@ export async function GET(request: Request) {
             type: type as EmailOtpType,
           })
         : { error: true };
-    if (!result.error) return NextResponse.redirect(new URL(safe, siteUrl()));
+    if (!result.error) {
+      const session = await getSession();
+      return NextResponse.redirect(
+        new URL(
+          safe === "/reset-password" || !session
+            ? safe
+            : await customerDestination(session, safe),
+          siteUrl(),
+        ),
+      );
+    }
   } catch {}
   return NextResponse.redirect(new URL("/login?error=link-expired", siteUrl()));
 }

@@ -2,6 +2,7 @@
 import { CleaningLoader } from "./cleaning-loader";
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "@/components/app-link";
+import Image from "next/image";
 import { useRouter } from "./navigation-provider";
 import { ArrowLeft, Check, MapPin, RefreshCw } from "lucide-react";
 import type {
@@ -10,12 +11,14 @@ import type {
   BookingDraft,
   Catalogue,
   Quote,
+  Profile,
 } from "@/lib/types";
 import { draftSchema, estimateSchema, postcodeSchema } from "@/lib/validation";
 import { dateLabel } from "@/lib/scheduling";
 import { money } from "@/lib/pricing";
 import { api, Message } from "./ui";
-import { Calendar } from "./calendar";
+import { AvailabilityWeek } from "./availability-week";
+import type { CleanerChoice } from "@/lib/server/availability";
 import { QuoteSummary } from "./quote-summary";
 const storageKey = "rose-request-draft-v1";
 const stepNames = [
@@ -30,16 +33,21 @@ export function BookingFlow({
   signedIn,
   demo,
   initialService,
+  customer,
   addresses = [],
 }: {
   catalogue: Catalogue;
   signedIn: boolean;
   demo: boolean;
   initialService?: string;
+  customer?: Profile;
   addresses?: Address[];
 }) {
   const [draft, setDraft] = useState<BookingDraft>({
-    postcode: "",
+    postcode:
+      addresses.find((a) => a.is_default)?.postcode ||
+      addresses[0]?.postcode ||
+      "",
     serviceId:
       initialService ||
       catalogue.services.find((s) => s.kind === "service")?.id ||
@@ -47,7 +55,12 @@ export function BookingFlow({
     propertyType: "flat",
     bedrooms: 1,
     bathrooms: 1,
-    address: "",
+    address:
+      addresses.find((a) => a.is_default)?.address ||
+      addresses[0]?.address ||
+      "",
+    frequency: initialService === "regular" ? "weekly" : undefined,
+    cleanerId: null,
     extras: [],
     date: "",
     windowId: "",
@@ -55,6 +68,25 @@ export function BookingFlow({
     pets: "",
     access: "",
   });
+  const [cleaners, setCleaners] = useState<CleanerChoice[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`/api/cleaners?service=${encodeURIComponent(draft.serviceId)}`)
+      .then((r) => r.json())
+      .then((data) => {
+        if (!cancelled) setCleaners(Array.isArray(data) ? data : []);
+      })
+      .catch(() => {
+        if (!cancelled) setCleaners([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [draft.serviceId]);
+  const selectedService = catalogue.services.find(
+    (s) => s.id === draft.serviceId,
+  );
+  const selectedCleaner = cleaners.find((c) => c.id === draft.cleanerId);
   const [step, setStep] = useState(0),
     [loaded, setLoaded] = useState(false),
     [quote, setQuote] = useState<Quote | null>(null),
@@ -168,7 +200,19 @@ export function BookingFlow({
     key: K,
     value: BookingDraft[K],
   ) {
-    setDraft((d) => ({ ...d, [key]: value }));
+    setDraft((d) => ({
+      ...d,
+      [key]: value,
+      ...(key === "serviceId"
+        ? {
+            extras: [],
+            hours: null,
+            frequency: value === "regular" ? "weekly" : undefined,
+            cleanerId: null,
+          }
+        : {}),
+    }));
+    setToken("");
     setAcknowledged(false);
     setError("");
   }
@@ -194,6 +238,13 @@ export function BookingFlow({
       update("postcode", result.data);
     }
     if (step === 1) {
+      if (
+        selectedService?.form_config?.frequencies?.length &&
+        !draft.frequency
+      ) {
+        setError("Choose a cleaning frequency.");
+        return;
+      }
       const result = draftSchema
         .pick({
           address: true,
@@ -271,7 +322,11 @@ export function BookingFlow({
     (w) => w.id === draft.windowId,
   );
   const extras = catalogue.services.filter(
-    (s) => s.kind === "extra" && s.active,
+    (s) =>
+      s.kind === "extra" &&
+      s.active &&
+      (!selectedService?.form_config?.extras ||
+        selectedService.form_config.extras.includes(s.id)),
   );
   return (
     <div className="booking-flow">
@@ -282,7 +337,7 @@ export function BookingFlow({
       </div>
       {demo && (
         <div className="notice" style={{ marginBottom: 24 }}>
-          Demo estimate — final pricing to be confirmed. Calendar slots and
+          Sample pricing — final pricing to be confirmed. Calendar slots and
           extras are demonstrations. Please use fictional property details.
         </div>
       )}
@@ -352,7 +407,12 @@ export function BookingFlow({
                 <legend>Which service feels right?</legend>
                 <div className="choice-grid">
                   {catalogue.services
-                    .filter((s) => s.kind === "service" && s.active)
+                    .filter(
+                      (s) =>
+                        s.kind === "service" &&
+                        s.active &&
+                        s.bookable !== false,
+                    )
                     .map((s) => (
                       <label
                         className={`choice ${draft.serviceId === s.id ? "selected" : ""}`}
@@ -375,7 +435,10 @@ export function BookingFlow({
               </fieldset>
               <p className="small">
                 For a workspace, use our{" "}
-                <Link className="btn secondary small action-link" href="/office-quote">
+                <Link
+                  className="btn secondary small action-link"
+                  href="/office-quote"
+                >
                   office quote request
                 </Link>
                 .
@@ -409,6 +472,48 @@ export function BookingFlow({
                       </option>
                     ))}
                   </select>
+                </div>
+              )}
+              {Boolean(selectedService?.form_config?.frequencies?.length) && (
+                <div className="field">
+                  <label htmlFor="frequency">Cleaning frequency</label>
+                  <select
+                    id="frequency"
+                    value={draft.frequency || ""}
+                    onChange={(e) => update("frequency", e.target.value)}
+                  >
+                    <option value="">Choose frequency</option>
+                    {selectedService!.form_config!.frequencies!.map((f) => (
+                      <option key={f} value={f}>
+                        {f}
+                      </option>
+                    ))}
+                  </select>
+                  <small>
+                    Each visit is requested and confirmed individually.
+                  </small>
+                </div>
+              )}
+              {selectedService?.form_config?.allowHours && (
+                <div className="field">
+                  <label htmlFor="hours">Required hours (optional)</label>
+                  <input
+                    id="hours"
+                    type="number"
+                    min={selectedService.form_config.minHours}
+                    max={selectedService.form_config.maxHours}
+                    step="0.5"
+                    value={draft.hours ?? ""}
+                    onChange={(e) =>
+                      update(
+                        "hours",
+                        e.target.value ? Number(e.target.value) : null,
+                      )
+                    }
+                  />
+                  <small>
+                    Leave blank to estimate from your property size.
+                  </small>
                 </div>
               )}
               <fieldset>
@@ -573,14 +678,48 @@ export function BookingFlow({
                     ? "Configured arrival windows"
                     : "Preferred date & time"}
               </div>
-              <Calendar
+              <div className="field">
+                <label htmlFor="chosen-cleaner">Your Rose cleaner</label>
+                <select
+                  id="chosen-cleaner"
+                  value={draft.cleanerId || ""}
+                  onChange={(e) => {
+                    update("cleanerId", e.target.value || null);
+                    setWindows([]);
+                    setLoadingWindows(true);
+                  }}
+                >
+                  <option value="">Any available cleaner</option>
+                  {cleaners.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.display_name}
+                    </option>
+                  ))}
+                </select>
+                {selectedCleaner?.photo_path && (
+                  <Image
+                    src={selectedCleaner.photo_path}
+                    alt={selectedCleaner.display_name}
+                    width={72}
+                    height={72}
+                    style={{ borderRadius: "50%", objectFit: "cover" }}
+                  />
+                )}
+                <small>
+                  {(quote?.teamSize ?? 1) > 1
+                    ? `This clean needs ${quote?.teamSize} cleaners. Your selection must be available together with the remaining team.`
+                    : "We check service suitability, coverage and the full visit duration."}
+                </small>
+              </div>
+              <AvailabilityWeek
                 value={draft.date}
                 onChange={(date) => {
                   setDraft((d) => ({ ...d, date, windowId: "" }));
+                  setWindows([]);
+                  setLoadingWindows(true);
                   setAcknowledged(false);
                   setError("");
                 }}
-                settings={catalogue.availability}
               />
               {draft.date && (
                 <div style={{ marginTop: 25 }}>
@@ -593,24 +732,37 @@ export function BookingFlow({
                   {loadingWindows ? (
                     <CleaningLoader label="Checking the selected date…" />
                   ) : (
-                    <div className="window-grid">
-                      {windows.map((w) => (
-                        <button
-                          type="button"
-                          key={w.id}
-                          className={`window-choice ${draft.windowId === w.id ? "selected" : ""}`}
-                          aria-pressed={draft.windowId === w.id}
-                          disabled={Boolean(w.reason)}
-                          title={w.reason || undefined}
-                          onClick={() => update("windowId", w.id)}
-                        >
-                          {w.label}
-                          <small>
-                            {w.start}–{w.end}
-                          </small>
-                          {w.reason && <small>{w.reason}</small>}
-                        </button>
-                      ))}
+                    <div>
+                      {windows.length > 0 && windows.every((w) => w.reason) && (
+                        <p className="notice" role="status">
+                          {draft.cleanerId
+                            ? "Your selected cleaner is unavailable on this date. Choose another day or cleaner."
+                            : windows.some((w) =>
+                                  w.reason?.includes("temporarily"),
+                                )
+                              ? "Availability is temporarily unavailable. Please try again or contact Rose."
+                              : "No cleaners are available on this date. Please choose another day."}
+                        </p>
+                      )}
+                      <div className="window-grid">
+                        {windows.map((w) => (
+                          <button
+                            type="button"
+                            key={w.id}
+                            className={`window-choice ${draft.windowId === w.id ? "selected" : ""}`}
+                            aria-pressed={draft.windowId === w.id}
+                            disabled={Boolean(w.reason)}
+                            title={w.reason || undefined}
+                            onClick={() => update("windowId", w.id)}
+                          >
+                            {w.label}
+                            <small>
+                              {w.start}–{w.end}
+                            </small>
+                            {w.reason && <small>{w.reason}</small>}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   )}
                 </div>
@@ -620,6 +772,18 @@ export function BookingFlow({
           {step === 4 && (
             <div className="stack">
               <dl>
+                {customer && (
+                  <div className="review-row">
+                    <dt>Customer</dt>
+                    <dd>
+                      {customer.full_name}
+                      <br />
+                      {customer.email}
+                      <br />
+                      {customer.phone}
+                    </dd>
+                  </div>
+                )}
                 <div className="review-row">
                   <dt>Service</dt>
                   <dd>{quote?.service}</dd>
@@ -634,6 +798,16 @@ export function BookingFlow({
                     {draft.address}
                     <br />
                     {draft.postcode}
+                  </dd>
+                </div>
+                <div className="review-row">
+                  <dt>Cleaner</dt>
+                  <dd>
+                    {cleaners.find((c) => c.id === draft.cleanerId)
+                      ?.display_name || "Any available cleaner"}
+                    {quote && quote.teamSize > 1
+                      ? ` · Team of ${quote.teamSize}`
+                      : ""}
                   </dd>
                 </div>
                 <div className="review-row">
@@ -729,13 +903,19 @@ export function BookingFlow({
               )}
             </div>
           )}
+          <details className="mobile-quote-details">
+            <summary>
+              View full estimate · {money(quote?.totalPence ?? null)}
+            </summary>
+            <QuoteSummary quote={quote} loading={estimating} />
+          </details>
           <div
             className="mobile-estimate"
             aria-live="polite"
             aria-busy={estimating}
           >
             <span>
-              {quote?.kind === "demo" ? "Demo estimate" : "Your estimate"}
+              {quote?.kind === "demo" ? "Sample pricing" : "Your estimate"}
               <small>{estimating ? "Updating…" : "Full breakdown below"}</small>
             </span>
             <strong>{money(quote?.totalPence ?? null)}</strong>

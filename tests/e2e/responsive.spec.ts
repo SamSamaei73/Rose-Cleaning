@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { waitForPageReady } from "./page-ready";
+import { waitForPageReady, selectAvailabilityDate } from "./page-ready";
 
 async function fits(page: Page) {
   expect(
@@ -280,19 +280,17 @@ test("a narrow-screen customer can complete the request form and calendar", asyn
   await fits(page);
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Next month" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Next week" })).toBeVisible();
   await fits(page);
   const date = new Date(Date.now() + 7 * 86400000);
   if (date.getUTCDay() === 0) date.setUTCDate(date.getUTCDate() + 1);
   const dateLabel = date.toISOString().slice(0, 10);
-  if (dateLabel.slice(0, 7) !== new Date().toISOString().slice(0, 7))
-    await page.getByRole("button", { name: "Next month" }).click();
   const estimateReady = page.waitForResponse((response) => {
     if (!response.url().endsWith("/api/estimate")) return false;
     const draft = response.request().postDataJSON();
     return draft?.date === dateLabel && draft?.windowId === "morning";
   });
-  await page.getByRole("button", { name: dateLabel, exact: true }).click();
+  await selectAvailabilityDate(page, dateLabel);
   await page.getByRole("button", { name: /Morning.*09:00/ }).click();
   expect((await estimateReady).ok()).toBeTruthy();
   await page.getByRole("button", { name: "Continue", exact: true }).click();

@@ -5,8 +5,43 @@ import { isDemo, siteUrl } from "./config";
 import { digest } from "./signing";
 import { supabaseAdmin } from "./supabase";
 const errors: Record<string, [number, string]> = {
-  IDEMPOTENCY_CONFLICT: [409, "This submission was already saved with different details. Start a new request to make changes."],
-  INVALID_REQUEST: [400, "Check your service, property details and preferred date."],
+  INVALID_PAYMENT: [400, "Enter a valid payment amount and method."],
+  INVALID_PAYMENT_DATE: [
+    400,
+    "The payment received date cannot be in the future.",
+  ],
+  PAYMENT_EXCEEDS_BALANCE: [
+    409,
+    "This amount exceeds the current outstanding balance. Refresh the record and check the payment.",
+  ],
+  PROFILE_INCOMPLETE: [
+    409,
+    "Complete your profile and default address before requesting a clean.",
+  ],
+  PASSWORD_CHANGE_REQUIRED: [
+    403,
+    "Change your temporary password before continuing.",
+  ],
+  NAMED_CLEANER_REQUIRED: [
+    409,
+    "The customer selected a specific cleaner. Ask the customer to change their request before replacing that cleaner.",
+  ],
+  CANCELLATION_NOTICE: [
+    409,
+    "Please contact Rose to discuss cancellation within the configured notice period.",
+  ],
+  CONVERSATION_CLOSED: [
+    409,
+    "This conversation is closed. Start a new conversation for more help.",
+  ],
+  IDEMPOTENCY_CONFLICT: [
+    409,
+    "This submission was already saved with different details. Start a new request to make changes.",
+  ],
+  INVALID_REQUEST: [
+    400,
+    "Check your service, property details and preferred date.",
+  ],
   CLEANER_CONFLICT: [
     409,
     "This cleaner is assigned to an overlapping reserved visit. Choose another cleaner or time.",
@@ -92,11 +127,34 @@ export function fail(error: unknown) {
 }
 export function checkOrigin(request: Request) {
   const origin = request.headers.get("origin");
-  if (!origin || origin !== new URL(siteUrl()).origin)
-    throw new AppError(
-      "This request could not be verified. Reload the page and try again.",
-      403,
-    );
+  const configured = new URL(siteUrl());
+  if (origin === configured.origin) return;
+  // Development can be opened through either loopback name. Only allow the
+  // current request's own origin, with the configured scheme and port.
+  if (process.env.NODE_ENV === "development" && origin) {
+    try {
+      const submitted = new URL(origin);
+      const loopback = new Set(["localhost", "127.0.0.1", "[::1]"]);
+      // Next.js may normalise request.url to localhost in development; Host
+      // retains the loopback address the browser actually opened.
+      const requestHost =
+        request.headers.get("host") || new URL(request.url).host;
+      if (
+        loopback.has(configured.hostname) &&
+        loopback.has(submitted.hostname) &&
+        submitted.host === requestHost &&
+        submitted.protocol === configured.protocol &&
+        submitted.port === configured.port
+      )
+        return;
+    } catch {
+      // Malformed origins fail the same check as untrusted origins.
+    }
+  }
+  throw new AppError(
+    "This request could not be verified. Reload the page and try again.",
+    403,
+  );
 }
 export async function readBody(request: Request) {
   if (!request.headers.get("content-type")?.includes("application/json"))

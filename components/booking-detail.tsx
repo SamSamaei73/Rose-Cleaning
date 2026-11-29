@@ -1,3 +1,4 @@
+import { BookingPayments } from "./booking-payments";
 import Link from "@/components/app-link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, CheckCircle2 } from "lucide-react";
@@ -15,6 +16,7 @@ import { dateLabel } from "@/lib/scheduling";
 import { statusLabels } from "@/lib/status";
 import { Status, BookingList } from "./booking-list";
 import { QuoteSummary } from "./quote-summary";
+import { BookingPrivate } from "./booking-private";
 import { BookingActions } from "./booking-actions";
 export async function BookingDetail({
   id,
@@ -59,61 +61,71 @@ export async function BookingDetail({
     <>
       <Link
         className="btn secondary small action-link"
-        href={staff ? "/staff/bookings" : "/dashboard"}
+        href={staff ? "/admin/bookings" : "/dashboard"}
       >
         <ArrowLeft size={14} /> Back to {staff ? "requests" : "your account"}
       </Link>
-      {received && ["pending", "pending_confirmation"].includes(b.status) && (
-        <div
-          className="notice success"
-          style={{
-            marginTop: 25,
-            display: "flex",
-            gap: 13,
-            alignItems: "flex-start",
-          }}
-        >
-          <CheckCircle2 size={22} />
-          <div>
-            <strong>Request received — awaiting confirmation from Rose.</strong>
-            <br />
-            You can follow every update here. No payment has been taken.
+      {received &&
+        ["pending", "pending_confirmation", "pending_review"].includes(
+          b.status,
+        ) && (
+          <div
+            className="notice success"
+            style={{
+              marginTop: 25,
+              display: "flex",
+              gap: 13,
+              alignItems: "flex-start",
+            }}
+          >
+            <CheckCircle2 size={22} />
+            <div>
+              <strong>
+                Request received — awaiting confirmation from Rose.
+              </strong>
+              <br />
+              You can follow every update here. No payment has been taken.
+            </div>
           </div>
-        </div>
-      )}
+        )}
       <div className="portal-heading" style={{ marginTop: 30 }}>
         <div>
           <span className="eyebrow">Reference {b.id.slice(0, 8)}</span>
           <h1>{b.quote.service}</h1>
           <p>
-            {dateLabel(b.draft.date)} · {w?.label ?? (b.draft.windowId === "flexible" ? "Flexible time" : b.draft.windowId)}{" "}
+            {dateLabel(b.draft.date)} ·{" "}
+            {w?.label ??
+              (b.draft.windowId === "flexible"
+                ? "Flexible time"
+                : b.draft.windowId)}{" "}
             {w ? `${w.start}–${w.end}` : ""} · Europe/London
           </p>
         </div>
         <Status status={b.status} />
       </div>
-      {b.status === "alternative_proposed" && b.proposal && (
-        <section
-          className="card stack"
-          style={{ background: "var(--pale)", marginBottom: 25 }}
-        >
-          <h2 style={{ fontSize: 24 }}>An alternative from Rose</h2>
-          <p>{b.proposal.message}</p>
-          <p>
-            <strong>
-              {dateLabel(b.proposal.date)} ·{" "}
-              {catalogue.availability.windows.find(
-                (w) => w.id === b.proposal?.windowId,
-              )?.label ?? b.proposal.windowId}
-            </strong>
-          </p>
-          <QuoteSummary quote={b.proposal.quote} />
-          <p className="small">
-            The proposal takes effect only after you accept it. Capacity is
-            checked again at acceptance.
-          </p>
-        </section>
-      )}
+      {["alternative_proposed", "awaiting_customer"].includes(b.status) &&
+        b.proposal && (
+          <section
+            className="card stack"
+            style={{ background: "var(--pale)", marginBottom: 25 }}
+          >
+            <h2 style={{ fontSize: 24 }}>An alternative from Rose</h2>
+            <p>{b.proposal.message}</p>
+            <p>
+              <strong>
+                {dateLabel(b.proposal.date)} ·{" "}
+                {catalogue.availability.windows.find(
+                  (w) => w.id === b.proposal?.windowId,
+                )?.label ?? b.proposal.windowId}
+              </strong>
+            </p>
+            <QuoteSummary quote={b.proposal.quote} />
+            <p className="small">
+              The proposal takes effect only after you accept it. Capacity is
+              checked again at acceptance.
+            </p>
+          </section>
+        )}
       <div className="detail-grid">
         <div className="stack">
           <section className="card">
@@ -168,10 +180,12 @@ export async function BookingDetail({
           </section>
           <section className="card stack">
             <h2 style={{ fontSize: 22 }}>What happens next</h2>
-            {["pending", "pending_confirmation"].includes(b.status) && (
+            {["pending", "pending_confirmation", "pending_review"].includes(
+              b.status,
+            ) && (
               <p className="small">
-                Rose will review the service, property, price and preferred time. This
-                request is not a reservation yet.
+                Rose will review the service, property, price and preferred
+                time. This request is not a reservation yet.
               </p>
             )}
             <BookingActions
@@ -232,6 +246,44 @@ export async function BookingDetail({
           </section>
         </div>
       </div>
+      <section className="card stack" style={{ marginTop: 24 }}>
+        <h2 style={{ fontSize: 22 }}>Visit timing</h2>
+        <p>
+          Scheduled:{" "}
+          {b.scheduled_start
+            ? new Date(b.scheduled_start).toLocaleString("en-GB", {
+                timeZone: "Europe/London",
+              })
+            : "Awaiting confirmation"}
+          {b.scheduled_end
+            ? ` – ${new Date(b.scheduled_end).toLocaleTimeString("en-GB", { timeZone: "Europe/London" })}`
+            : ""}
+        </p>
+        <p>
+          Actual start:{" "}
+          {b.actual_started_at
+            ? new Date(b.actual_started_at).toLocaleString("en-GB", {
+                timeZone: "Europe/London",
+              })
+            : "Not recorded"}
+        </p>
+        <p>
+          Actual completion:{" "}
+          {b.actual_completed_at
+            ? new Date(b.actual_completed_at).toLocaleString("en-GB", {
+                timeZone: "Europe/London",
+              })
+            : "Not recorded"}
+        </p>
+      </section>
+      {!isDemo() && <BookingPayments id={b.id} staff={staff} />}
+      {!isDemo() && (
+        <BookingPrivate
+          id={b.id}
+          completed={b.status === "completed"}
+          staff={staff}
+        />
+      )}
       {staff && (
         <>
           <h2 className="sub-heading">Customer history</h2>

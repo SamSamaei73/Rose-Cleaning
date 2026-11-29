@@ -282,7 +282,7 @@ test("homepage Request waits for the destination code and covers the footer", as
   const gate = new Promise<void>((resolve) => {
     release = resolve;
   });
-  await page.route("**/_next/static/chunks/app/login/*.js", async (route) => {
+  await page.route(/\/_next\/static\/chunks\/app\/(?:%28public%29|\(public\))\/login\/.*\.js/, async (route) => {
     const response = await route.fetch();
     await gate;
     await route.fulfill({ response });

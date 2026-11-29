@@ -7,3 +7,8 @@ insert into public.services(id,name,description,detail,kind,duration_minutes,tea
 on conflict(id) do nothing;
 insert into public.operational_settings(id,config) values(true,'{"configured":false,"workingDays":[1,2,3,4,5,6],"windows":[{"id":"morning","label":"Morning","start":"09:00","end":"12:00"},{"id":"afternoon","label":"Afternoon","start":"13:00","end":"17:00"}],"leadHours":0,"capacity":1,"horizonDays":90,"blackoutDates":[]}') on conflict(id) do nothing;
 -- Durations above are internal starting defaults, not public service promises. Availability remains unconfigured.
+
+-- Explicit core request configurations; safe with the legacy upgrade test harness.
+do $$ begin if exists(select 1 from information_schema.columns where table_schema='public' and table_name='services' and column_name='bookable') then
+update services set bookable=true,form_config=jsonb_build_object('propertyTypes','["flat","house","other"]'::jsonb,'extras','["oven","fridge","windows"]'::jsonb,'frequencies',case when id='regular' then '["weekly","fortnightly","monthly"]'::jsonb else '[]'::jsonb end,'minHours',2,'maxHours',8,'allowHours',id in ('regular','one-off')) where id in ('regular','one-off','deep','end-of-tenancy') and form_config='{}';
+end if; end $$;

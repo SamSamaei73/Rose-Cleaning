@@ -39,7 +39,7 @@ test("homepage account actions lead through login to a simple protected dashboar
   ).toBeVisible();
   await expect(
     page.locator(".dashboard-welcome").getByRole("link", { name: "Request a clean", exact: true }),
-  ).toHaveAttribute("href", "/dashboard/book");
+  ).toHaveAttribute("href", "/dashboard/services");
   await page
     .getByRole("navigation", { name: "Account navigation" })
     .getByRole("link", { name: "Profile & address", exact: true })
@@ -83,7 +83,7 @@ test("a homepage service selection survives login and opens the existing request
     .locator(".dashboard-welcome")
     .getByRole("link", { name: "Request a clean", exact: true })
     .click();
-  await expect(page).toHaveURL(/\/dashboard\/book\?service=deep$/);
+  await expect(page).toHaveURL(/\/dashboard\/services\/deep$/);
   await expect(
     page.getByRole("radio", { name: /Deep Cleaning/i }),
   ).toBeChecked();

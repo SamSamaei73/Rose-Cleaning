@@ -36,7 +36,7 @@ test("password recovery and new-account navigation keep plain text styling", asy
 });
 
 for (const width of [1440, 390]) {
-  test(`header links stay simple and other action controls use button surfaces at ${width}px`, async ({
+  test(`header and footer links stay simple and action controls use button surfaces at ${width}px`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 900 });
@@ -57,7 +57,7 @@ for (const width of [1440, 390]) {
           flat: anchors
             .filter((a) => {
               if (
-                a.classList.contains("text-link") ||
+                a.classList.contains("text-link") || a.closest(".site-footer") ||
                 (a.closest(".site-header") && !a.classList.contains("header-login"))
               ) return false;
               const css = getComputedStyle(a);
@@ -89,6 +89,10 @@ for (const width of [1440, 390]) {
       await page.goto(route);
       await expect(page.locator("h1")).toBeVisible();
       await audit();
+      for (const link of await page.locator(".site-footer a").all()) {
+        await expect(link).not.toHaveClass(/\bbtn\b/);
+        await expect(link).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      }
     }
     await page.request.post("/api/demo", {
       headers: { Origin: "http://localhost:3005" },

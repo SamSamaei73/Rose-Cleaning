@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { CalendarDays, Sparkles } from "lucide-react";
 import { Brand } from "./brand";
 import { CleaningCompanion } from "./cleaning-companion";
+import { PasswordInput } from "./password-input";
 import styles from "./auth-experience.module.css";
 import { api, ActionButton, Message } from "./ui";
 export type AuthKind = "login" | "signup" | "forgot" | "reset";
@@ -60,7 +61,8 @@ export function AuthForm({
     return () => clearTimeout(timer);
   }, [cooldown]);
   const c = copy[kind];
-  const isEntry = kind === "login" || kind === "signup";
+  const staff = next.startsWith("/admin");
+  const isEntry = !staff && (kind === "login" || kind === "signup");
   const unavailable = demo || !configured;
   const passwordError =
     kind === "signup" && passwordTouched && password.length < 12
@@ -75,7 +77,9 @@ export function AuthForm({
           : ""
       : "";
   return (
-    <div className={`${styles.layout}${isEntry ? "" : ` ${styles.compact}`}`}>
+    <div
+      className={`${staff ? "staff-auth " : ""}${styles.layout}${isEntry ? "" : ` ${styles.compact}`}`}
+    >
       <div className={styles.stage}>
         {isEntry && (
           <div className={styles.welcome}>
@@ -103,7 +107,11 @@ export function AuthForm({
           <div className="auth-brand">
             <Brand compact />
           </div>
-          <h1>{c.title}</h1>
+          <h1>
+            {next.startsWith("/admin") && kind === "login"
+              ? "Staff login"
+              : c.title}
+          </h1>
           {c.subtitle && <p className="auth-subtitle">{c.subtitle}</p>}
           {demo && (
             <div className="notice auth-notice">
@@ -120,6 +128,7 @@ export function AuthForm({
             </div>
           )}
           <form
+            method="post"
             className="stack"
             onSubmit={async (event) => {
               event.preventDefault();
@@ -220,10 +229,9 @@ export function AuthForm({
               {kind !== "forgot" && (
                 <div className="field">
                   <label htmlFor="auth-password">Password</label>
-                  <input
+                  <PasswordInput
                     id="auth-password"
                     name="password"
-                    type="password"
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
                     onBlur={() => setPasswordTouched(true)}
@@ -261,10 +269,10 @@ export function AuthForm({
               {kind === "signup" && (
                 <div className="field">
                   <label htmlFor="auth-confirm-password">Repeat password</label>
-                  <input
+                  <PasswordInput
                     id="auth-confirm-password"
                     name="confirmPassword"
-                    type="password"
+                    visibilityLabel="repeated password"
                     autoComplete="new-password"
                     value={confirmPassword}
                     onChange={(event) => setConfirmPassword(event.target.value)}
@@ -319,12 +327,14 @@ export function AuthForm({
               <ActionButton
                 path="demo"
                 body={{
-                  role: next.startsWith("/staff") ? "staff" : "customer",
+                  role: /^\/(staff|admin)(\/|$)/.test(next)
+                    ? "staff"
+                    : "customer",
                   next,
                 }}
                 className="btn"
               >
-                {next.startsWith("/staff")
+                {/^\/(staff|admin)(\/|$)/.test(next)
                   ? "Explore the staff demo"
                   : "Explore the customer demo"}
               </ActionButton>
@@ -336,7 +346,7 @@ export function AuthForm({
                 {busy && !googleBusy ? "Please wait…" : c.button}
               </button>
             )}
-            {(kind === "login" || kind === "signup") && (
+            {!staff && (kind === "login" || kind === "signup") && (
               <>
                 <div className="auth-divider">
                   <span>or</span>
@@ -452,7 +462,9 @@ export function AuthForm({
             </div>
           )}
           <div className="auth-bottom">
-            {kind === "login" ? (
+            {staff ? (
+              <Link href="/">Back to Rose website</Link>
+            ) : kind === "login" ? (
               <>
                 New to Rose?{" "}
                 <Link

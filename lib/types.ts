@@ -1,6 +1,11 @@
 export type Mode = "demo" | "connected";
-export type Role = "customer" | "staff";
+export type Role = "customer" | "staff" | "admin" | "super_admin";
 export type BookingStatus =
+  | "pending_review"
+  | "contacting_customer"
+  | "awaiting_customer"
+  | "in_progress"
+  | "declined"
   | "pending_confirmation"
   | "pending"
   | "alternative_proposed"
@@ -18,6 +23,15 @@ export type Service = {
   duration_minutes: number | null;
   team_size: number;
   sort_order: number;
+  bookable?: boolean;
+  form_config?: {
+    propertyTypes?: string[];
+    extras?: string[];
+    frequencies?: string[];
+    allowHours?: boolean;
+    minHours?: number;
+    maxHours?: number;
+  };
 };
 export type Rate = {
   hourlyPence: number;
@@ -34,8 +48,19 @@ export type Pricing = {
   extras: Record<string, { pence: number; minutes: number }>;
   adjustments: { label: string; pence: number }[];
   totalNote: string;
+  dateAdjustments?: {
+    label: string;
+    pence: number;
+    weekdays?: number[];
+    dates?: string[];
+  }[];
+  frequencyAdjustments?: Record<string, number>;
 };
 export type BookingDraft = {
+  cleanerId?: string | null;
+  addressId?: string;
+  frequency?: string;
+  hours?: number | null;
   postcode: string;
   serviceId: string;
   propertyType: "flat" | "house" | "other";
@@ -80,6 +105,7 @@ export type Availability = {
   capacity: number;
   horizonDays: number;
   blackoutDates: string[];
+  cancellationNoticeHours?: number;
 };
 export type Catalogue = {
   services: Service[];
@@ -99,6 +125,11 @@ export type Address = {
   label: string;
   address: string;
   postcode: string;
+  line1?: string;
+  line2?: string;
+  city?: string;
+  property_notes?: string;
+  is_default?: boolean;
 };
 export type BookingEvent = {
   id: string;
@@ -132,6 +163,10 @@ export type Booking = {
   policy_version: string | null;
   reserved_start: string | null;
   reserved_end: string | null;
+  scheduled_start?: string | null;
+  scheduled_end?: string | null;
+  actual_started_at?: string | null;
+  actual_completed_at?: string | null;
 };
 export type Cleaner = { id: string; name: string; active: boolean };
 export type Note = {
@@ -183,4 +218,9 @@ export type AccountRequest = {
   status: "requested" | "in_review" | "completed";
   created_at: string;
 };
-export type Session = { user: Profile; role: Role; demo: boolean };
+export type Session = {
+  user: Profile;
+  role: Role;
+  demo: boolean;
+  mustChangePassword?: boolean;
+};

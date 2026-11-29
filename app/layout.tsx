@@ -16,13 +16,8 @@ const manrope = localFont({
 // The shared header and demo indicator depend on the current session and
 // runtime configuration, including when a build was created without secrets.
 export const dynamic = "force-dynamic";
-import { DemoBar, Footer, Header, HeaderFallback } from "@/components/chrome";
 import { isDemo } from "@/lib/server/config";
-import {
-  CleaningLoader,
-  GlobalLoadingOverlay,
-  PageReadiness,
-} from "@/components/cleaning-loader";
+import { GlobalLoadingOverlay } from "@/components/cleaning-loader";
 import {
   NavigationHistory,
   NavigationProvider,
@@ -69,30 +64,7 @@ export default function RootLayout({
             <a className="skip btn" href="#main">
               Skip to content
             </a>
-            <DemoBar />
-            <Suspense
-              fallback={
-                <>
-                  <HeaderFallback />
-                  <CleaningLoader scope="shell" />
-                </>
-              }
-            >
-              <Header />
-            </Suspense>
-            <main id="main" tabIndex={-1}>
-              <Suspense
-                fallback={
-                  <CleaningLoader
-                    scope="page"
-                    label="Preparing your next fresh start…"
-                  />
-                }
-              >
-                <PageReadiness>{children}</PageReadiness>
-              </Suspense>
-            </main>
-            <Footer />
+            {children}
           </div>
         </NavigationProvider>
       </body>

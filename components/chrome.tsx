@@ -90,8 +90,8 @@ function HeaderFrame({ session }: { session: Session | null }) {
             className="header-login"
             href={
               session
-                ? session.role === "staff"
-                  ? "/staff"
+                ? session.role !== "customer"
+                  ? "/admin"
                   : "/dashboard"
                 : customerEntryHref(false)
             }
@@ -118,75 +118,27 @@ export function Footer() {
         </div>
         <div className="footer-links">
           <h3>Explore Rose</h3>
-          <Link className="btn secondary small footer-action" href="/services">
-            Our cleaning services
-          </Link>
-          <Link className="btn secondary small footer-action" href="/about">
-            About us
-          </Link>
-          <Link
-            className="btn secondary small footer-action"
-            href="/office-quote"
-          >
-            Office cleaning
-          </Link>
-          <Link className="btn secondary small footer-action" href="/book">
-            Request a clean
-          </Link>
+          <Link href="/services">Our cleaning services</Link>
+          <Link href="/about">About us</Link>
+          <Link href="/office-quote">Office cleaning</Link>
+          <Link href="/book">Request a clean</Link>
         </div>
         <div className="footer-links">
           <h3>Here to help</h3>
-          <a
-            className="btn secondary small footer-action"
-            href={brand.phoneHref}
-          >
-            {brand.phone}
-          </a>
-          <a
-            className="btn secondary small footer-action"
-            href={brand.secondaryPhoneHref}
-          >
-            {brand.secondaryPhone}
-          </a>
-          <a
-            className="btn secondary small footer-action"
-            href={`mailto:${brand.email}`}
-          >
-            {brand.email}
-          </a>
-          <a className="btn secondary small footer-action" href={brand.website}>
-            {brand.websiteLabel}
-          </a>
-          <Link className="btn secondary small footer-action" href="/contact">
-            Contact the team
-          </Link>
-          <Link className="btn secondary small footer-action" href="/dashboard">
-            Your account
-          </Link>
-          <Link className="btn secondary small footer-action" href="/staff">
-            Staff sign in
-          </Link>
+          <a href={brand.phoneHref}>{brand.phone}</a>
+          <a href={brand.secondaryPhoneHref}>{brand.secondaryPhone}</a>
+          <a href={`mailto:${brand.email}`}>{brand.email}</a>
+          <a href={brand.website}>{brand.websiteLabel}</a>
+          <Link href="/contact">Contact the team</Link>
+          <Link href="/dashboard">Your account</Link>
+          <Link href="/admin/login">Staff sign in</Link>
         </div>
         <div className="footer-links">
           <h3>The details</h3>
-          <Link className="btn secondary small footer-action" href="/terms">
-            Terms · draft
-          </Link>
-          <Link className="btn secondary small footer-action" href="/privacy">
-            Privacy · draft
-          </Link>
-          <Link
-            className="btn secondary small footer-action"
-            href="/cancellation"
-          >
-            Cancellation · draft
-          </Link>
-          <a
-            className="btn secondary small footer-action"
-            href={brand.instagramHref}
-          >
-            {brand.instagram}
-          </a>
+          <Link href="/terms">Terms · draft</Link>
+          <Link href="/privacy">Privacy · draft</Link>
+          <Link href="/cancellation">Cancellation · draft</Link>
+          <a href={brand.instagramHref}>{brand.instagram}</a>
           <span className="small muted">No payment taken online</span>
         </div>
       </div>
