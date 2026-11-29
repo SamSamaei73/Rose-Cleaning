@@ -23,19 +23,38 @@ export function canTransition(
     return (
       (to === "cancelled" &&
         [
-          "pending_review", "contacting_customer", "awaiting_customer",
+          "pending_review",
+          "contacting_customer",
+          "awaiting_customer",
           "pending",
           "pending_confirmation",
           "alternative_proposed",
           "confirmed",
         ].includes(from)) ||
-      (["alternative_proposed","awaiting_customer"].includes(from) && to === "confirmed")
+      (["alternative_proposed", "awaiting_customer"].includes(from) &&
+        to === "confirmed")
     );
   return (
     {
-      pending_review: ["contacting_customer", "awaiting_customer", "confirmed", "cancelled", "declined"],
-      contacting_customer: ["awaiting_customer", "confirmed", "cancelled", "declined"],
-      awaiting_customer: ["pending_review", "confirmed", "cancelled", "declined"],
+      pending_review: [
+        "contacting_customer",
+        "awaiting_customer",
+        "confirmed",
+        "cancelled",
+        "declined",
+      ],
+      contacting_customer: [
+        "awaiting_customer",
+        "confirmed",
+        "cancelled",
+        "declined",
+      ],
+      awaiting_customer: [
+        "pending_review",
+        "confirmed",
+        "cancelled",
+        "declined",
+      ],
       in_progress: ["completed"],
       declined: [],
       pending_confirmation: [

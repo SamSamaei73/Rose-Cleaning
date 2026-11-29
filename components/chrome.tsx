@@ -163,7 +163,10 @@ export function Footer() {
           <Link className="btn secondary small footer-action" href="/dashboard">
             Your account
           </Link>
-          <Link className="btn secondary small footer-action" href="/staff">
+          <Link
+            className="btn secondary small footer-action"
+            href="/admin/login"
+          >
             Staff sign in
           </Link>
         </div>

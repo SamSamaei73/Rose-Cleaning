@@ -1,9 +1,16 @@
 import { NextResponse } from "next/server";
 import { publicCleaners, cleanerAvailability } from "@/lib/server/availability";
-import { requireCompleteProfile, safeDestination } from "@/lib/server/onboarding";
+import {
+  requireCompleteProfile,
+  safeDestination,
+} from "@/lib/server/onboarding";
 import { supportGet, supportPost } from "@/lib/server/support";
-import { bookingRecords, saveBookingRecord } from "@/lib/server/private-records";
+import {
+  bookingRecords,
+  saveBookingRecord,
+} from "@/lib/server/private-records";
 import { adminPost } from "@/lib/server/admin";
+import { exportPrivateRecords } from "@/lib/server/account-records";
 import { authenticate } from "@/lib/server/auth-actions";
 import { submitCleaningRequest } from "@/lib/server/cleaning-requests";
 import { saveContact } from "@/lib/server/contact";
@@ -62,11 +69,24 @@ export async function GET(
 ) {
   try {
     const path = (await params).path.join("/");
-    if (path === "support" || path.startsWith("support/")) return NextResponse.json(await supportGet(request, path), { headers: { "Cache-Control": "no-store" } });
+    if (path === "support" || path.startsWith("support/"))
+      return NextResponse.json(await supportGet(request, path), {
+        headers: { "Cache-Control": "no-store" },
+      });
     if (path === "catalogue") return NextResponse.json(await getCatalogue());
-    if (path === "cleaners") return NextResponse.json(isDemo() ? [] : await publicCleaners(new URL(request.url).searchParams.get("service") || ""));
+    if (path === "cleaners")
+      return NextResponse.json(
+        isDemo()
+          ? []
+          : await publicCleaners(
+              new URL(request.url).searchParams.get("service") || "",
+            ),
+      );
     const session = await requireSession(path.startsWith("staff"));
-    if (/^bookings\/[^/]+\/records$/.test(path)) return NextResponse.json(await bookingRecords(path.split("/")[1]), { headers: { "Cache-Control": "no-store" } });
+    if (/^bookings\/[^/]+\/records$/.test(path))
+      return NextResponse.json(await bookingRecords(path.split("/")[1]), {
+        headers: { "Cache-Control": "no-store" },
+      });
     if (path === "bookings")
       return NextResponse.json(await listBookings(session));
     if (path === "account/export") {
@@ -84,6 +104,7 @@ export async function GET(
             addresses,
             bookings: own,
             history: details.flatMap((d) => d.events),
+            ...(await exportPrivateRecords(session)),
             note: "This export contains your account and booking data. It excludes internal operational notes.",
           },
           null,
@@ -171,8 +192,10 @@ export async function POST(
     }
     checkOrigin(request);
     const body = await readBody(request);
-    if (path === "support" || path.startsWith("support/")) return NextResponse.json(await supportPost(request, path, body));
-    if (path.startsWith("admin/")) return NextResponse.json(await adminPost(path, body));
+    if (path === "support" || path.startsWith("support/"))
+      return NextResponse.json(await supportPost(request, path, body));
+    if (path.startsWith("admin/"))
+      return NextResponse.json(await adminPost(path, body));
     if (path === "demo") {
       if (!isDemo()) throw new Error("NOT_FOUND");
       await rateLimit(request, "demo", 60);
@@ -186,7 +209,8 @@ export async function POST(
         ),
       });
     }
-    if (path === "auth") return NextResponse.json(await authenticate(request, body));
+    if (path === "auth")
+      return NextResponse.json(await authenticate(request, body));
     if (path === "estimate") {
       await rateLimit(request, "estimate", 300);
       const draft = estimateSchema.parse(body);
@@ -202,7 +226,17 @@ export async function POST(
       const catalogue = await getCatalogue();
       const quote = calculateQuote(draft, catalogue);
       const booked = await reservations();
-      if (!isDemo()) return NextResponse.json(await Promise.all(catalogue.availability.windows.map(async w => ({ ...w, reason: (await cleanerAvailability({ ...draft, windowId: w.id }, quote)).reason }))));
+      if (!isDemo())
+        return NextResponse.json(
+          await Promise.all(
+            catalogue.availability.windows.map(async (w) => ({
+              ...w,
+              reason: (
+                await cleanerAvailability({ ...draft, windowId: w.id }, quote)
+              ).reason,
+            })),
+          ),
+        );
       return NextResponse.json(
         catalogue.availability.windows.map((w) => ({
           ...w,
@@ -254,12 +288,23 @@ export async function POST(
     const session = await requireSession(
       path.startsWith("staff/") || path === "notifications/dispatch",
     );
-    if (/^bookings\/[^/]+\/(feedback|complaint|complaint-response|access)$/.test(path)) return NextResponse.json(await saveBookingRecord(request, path, body));
+    if (
+      /^bookings\/[^/]+\/(feedback|complaint|complaint-response|access)$/.test(
+        path,
+      )
+    )
+      return NextResponse.json(await saveBookingRecord(request, path, body));
     if (path === "requests") {
       await rateLimit(request, `request:${session.user.id}`, 20);
-      const booking = await submitCleaningRequest(session, cleaningRequestSchema.parse(body));
+      const booking = await submitCleaningRequest(
+        session,
+        cleaningRequestSchema.parse(body),
+      );
       await dispatchNotifications().catch(() => {});
-      return NextResponse.json({ booking, message: "Request received — awaiting confirmation from Rose." });
+      return NextResponse.json({
+        booking,
+        message: "Request received — awaiting confirmation from Rose.",
+      });
     }
     if (path === "bookings") {
       await rateLimit(request, `booking:${session.user.id}`, 20);
@@ -273,7 +318,10 @@ export async function POST(
       const value = z
         .object({
           action: z.enum([
-            "contact", "await_response", "resume_review", "start",
+            "contact",
+            "await_response",
+            "resume_review",
+            "start",
             "confirm",
             "reject",
             "propose",
@@ -288,6 +336,8 @@ export async function POST(
               date: z.string(),
               windowId: z.string(),
               totalPence: z.number().int().min(1).max(10000000),
+              durationMinutes: z.number().int().min(15).max(720).optional(),
+              teamSize: z.number().int().min(1).max(10).optional(),
               message: z.string().trim().min(5).max(1000),
             })
             .optional(),
@@ -304,19 +354,13 @@ export async function POST(
           date: value.proposal.date,
           windowId: value.proposal.windowId,
         });
-        const reason = slotReason(
-          draft.date,
-          draft.windowId,
-          booking.quote,
-          catalogue.availability,
-          await reservations(),
-          id,
-        );
-        if (reason) throw new AppError(reason, 409);
         // A tailored quotation is explicitly presented for customer acceptance; never silently applied.
         const quote: Quote = {
           ...booking.quote,
-          kind: isDemo() ? "demo" : "approved",
+          kind: "demo",
+          durationMinutes:
+            value.proposal.durationMinutes ?? booking.quote.durationMinutes,
+          teamSize: value.proposal.teamSize ?? booking.quote.teamSize,
           version: `tailored-${randomUUID()}`,
           lines: [
             {
@@ -327,10 +371,25 @@ export async function POST(
             },
           ],
           totalPence: value.proposal.totalPence,
-          note: isDemo()
-            ? "Demo estimate — final pricing to be confirmed."
-            : "Tailored quotation from Rose. Review the complete total before accepting.",
+          note: "Sample tailored pricing. Review the complete total before accepting.",
         };
+        const reason = slotReason(
+          draft.date,
+          draft.windowId,
+          quote,
+          catalogue.availability,
+          await reservations(),
+          id,
+        );
+        if (reason) throw new AppError(reason, 409);
+        if (!isDemo()) {
+          const available = await cleanerAvailability(draft, quote, id);
+          if (!available.available)
+            throw new AppError(
+              available.reason || "No Rose team is available.",
+              409,
+            );
+        }
         proposal = {
           date: draft.date,
           windowId: draft.windowId,
@@ -350,9 +409,21 @@ export async function POST(
       return NextResponse.json({ booking });
     }
     if (path === "account/onboarding") {
-      const value = z.object({ profile: profileSchema, address: addressSchema, next: z.string().optional() }).strict().parse(body);
-      if (isDemo()) throw new AppError("Use a connected account for onboarding.");
-      const { error } = await supabaseAdmin().rpc("complete_profile", { p_actor: session.user.id, p_profile: value.profile, p_address: value.address });
+      const value = z
+        .object({
+          profile: profileSchema,
+          address: addressSchema,
+          next: z.string().optional(),
+        })
+        .strict()
+        .parse(body);
+      if (isDemo())
+        throw new AppError("Use a connected account for onboarding.");
+      const { error } = await supabaseAdmin().rpc("complete_profile", {
+        p_actor: session.user.id,
+        p_profile: value.profile,
+        p_address: value.address,
+      });
       dbError(error);
       await requireCompleteProfile(session);
       return NextResponse.json({ redirect: safeDestination(value.next) });
@@ -374,12 +445,17 @@ export async function POST(
         } else
           state.addresses.push({
             ...value,
-            address: [value.line1, value.line2, value.city].filter(Boolean).join("\n"),
+            address: [value.line1, value.line2, value.city]
+              .filter(Boolean)
+              .join("\n"),
             id: randomUUID(),
             customer_id: session.user.id,
           });
       } else {
-        const { error } = await supabaseAdmin().rpc("save_address", { p_actor: session.user.id, p_value: value });
+        const { error } = await supabaseAdmin().rpc("save_address", {
+          p_actor: session.user.id,
+          p_value: value,
+        });
         dbError(error);
       }
       return NextResponse.json({ message: "Address saved." });
@@ -392,7 +468,10 @@ export async function POST(
           (a) => a.id !== id || a.customer_id !== session.user.id,
         );
       } else {
-        const { error } = await supabaseAdmin().rpc("remove_address", { p_actor: session.user.id, p_id: id });
+        const { error } = await supabaseAdmin().rpc("remove_address", {
+          p_actor: session.user.id,
+          p_id: id,
+        });
         dbError(error);
       }
       return NextResponse.json({ message: "Address removed." });
@@ -624,13 +703,23 @@ export async function POST(
       const { id } = z.object({ id: z.uuid() }).strict().parse(body);
       if (isDemo()) throw new AppError("Demo previews do not send email.");
       const db = supabaseAdmin();
-      const { data, error } = await db.from("notifications")
-        .update({ status: "queued", error: null }).eq("id", id)
-        .eq("status", "failed").select("id").maybeSingle();
+      const { data, error } = await db
+        .from("notifications")
+        .update({ status: "queued", error: null })
+        .eq("id", id)
+        .eq("status", "failed")
+        .select("id")
+        .maybeSingle();
       dbError(error);
-      if (!data) throw new AppError("Only a failed send can be retried here. For uncertain sends, reconcile with the provider first.", 409);
+      if (!data)
+        throw new AppError(
+          "Only a failed send can be retried here. For uncertain sends, reconcile with the provider first.",
+          409,
+        );
       await dispatchNotifications();
-      return NextResponse.json({ message: "Retry processed. Check the updated provider status below." });
+      return NextResponse.json({
+        message: "Retry processed. Check the updated provider status below.",
+      });
     }
     if (path === "notifications/dispatch") {
       await dispatchNotifications();

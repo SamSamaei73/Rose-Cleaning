@@ -1,5 +1,7 @@
 # Rose Professional Cleaning
 
+Managed customer/staff application: [routes, local accounts, setup and verification](docs/MANAGED-APPLICATION.md). This extension adds mandatory onboarding, cleaner/team availability, private feedback/photos and persistent human support. Use the isolated connected local stack for the full application; the legacy in-memory preview remains separate.
+
 Customer accounts and dashboard setup: [docs/CUSTOMER-SETUP.md](docs/CUSTOMER-SETUP.md). Use connected mode for real registration, persistent cleaning requests and owner contact forwarding. See [docs/CPANEL.md](docs/CPANEL.md) for the Node.js deployment package.
 
 Production runs on Krystal at [rosecleaning.uk](https://rosecleaning.uk), with GitHub Actions deployment from `main`. See the [current production status](docs/PRODUCTION-STATUS.md) and [deployment/rollback runbook](docs/DEPLOYMENT.md) before operating the live environment. Production signup, verification, login, recovery, request persistence, cancellation and real email delivery were verified on 26 November 2026 using owner-authorised synthetic data. See [CI/CD and previews](docs/CI-CD.md), [environment variables](docs/ENVIRONMENT.md) and [troubleshooting](docs/TROUBLESHOOTING.md).

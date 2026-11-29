@@ -2,6 +2,7 @@
 import { CleaningLoader } from "./cleaning-loader";
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "@/components/app-link";
+import Image from "next/image";
 import { useRouter } from "./navigation-provider";
 import { ArrowLeft, Check, MapPin, RefreshCw } from "lucide-react";
 import type {
@@ -85,6 +86,7 @@ export function BookingFlow({
   const selectedService = catalogue.services.find(
     (s) => s.id === draft.serviceId,
   );
+  const selectedCleaner = cleaners.find((c) => c.id === draft.cleanerId);
   const [step, setStep] = useState(0),
     [loaded, setLoaded] = useState(false),
     [quote, setQuote] = useState<Quote | null>(null),
@@ -694,6 +696,15 @@ export function BookingFlow({
                     </option>
                   ))}
                 </select>
+                {selectedCleaner?.photo_path && (
+                  <Image
+                    src={selectedCleaner.photo_path}
+                    alt={selectedCleaner.display_name}
+                    width={72}
+                    height={72}
+                    style={{ borderRadius: "50%", objectFit: "cover" }}
+                  />
+                )}
                 <small>
                   {(quote?.teamSize ?? 1) > 1
                     ? `This clean needs ${quote?.teamSize} cleaners. Your selection must be available together with the remaining team.`

@@ -26,7 +26,11 @@ export async function AuthPage({
       ? params.next
       : "/dashboard";
   const session = await getSession();
-  if ((kind === "login" || kind === "signup") && session)
+  if (
+    (kind === "login" || kind === "signup") &&
+    session &&
+    !(next.startsWith("/admin") && session.role === "customer")
+  )
     redirect(await customerDestination(session, next));
   if (kind === "reset" && !(await getSession()))
     redirect("/forgot-password?error=link-expired");

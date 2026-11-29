@@ -3,6 +3,10 @@ import { NextResponse, type NextRequest } from "next/server";
 import { authCookieOptions } from "./lib/auth-cookie-options";
 import { fetchWithTimeout } from "./lib/network";
 export async function proxy(request: NextRequest) {
+  request.headers.set(
+    "x-rose-path",
+    request.nextUrl.pathname + request.nextUrl.search,
+  );
   let response = NextResponse.next({ request });
   if (
     process.env.APP_MODE === "demo" ||

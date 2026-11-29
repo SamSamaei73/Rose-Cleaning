@@ -35,7 +35,14 @@ export async function GET(request: Request) {
         : { error: true };
     if (!result.error) {
       const session = await getSession();
-      return NextResponse.redirect(new URL(safe === "/reset-password" || !session ? safe : await customerDestination(session, safe), siteUrl()));
+      return NextResponse.redirect(
+        new URL(
+          safe === "/reset-password" || !session
+            ? safe
+            : await customerDestination(session, safe),
+          siteUrl(),
+        ),
+      );
     }
   } catch {}
   return NextResponse.redirect(new URL("/login?error=link-expired", siteUrl()));
