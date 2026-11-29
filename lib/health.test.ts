@@ -1,13 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-const query = vi.hoisted(() => ({ result: { error: null as unknown } }));
+const query = vi.hoisted(() => ({ result: { error: null as unknown }, missingTable: "" }));
 vi.mock("./server/supabase", () => ({
   supabaseAdmin: () => ({
-    from: () => ({ select: () => ({ limit: () => ({ abortSignal: async () => query.result }) }) }),
+    from: (table: string) => ({ select: () => ({ limit: () => ({ abortSignal: async () =>
+      table === query.missingTable ? { error: { code: "PGRST205" } } : query.result,
+    }) }) }),
   }),
 }));
 import { productionReady } from "./server/health";
 
-afterEach(() => { vi.unstubAllEnvs(); query.result = { error: null }; });
+afterEach(() => { vi.unstubAllEnvs(); query.result = { error: null }; query.missingTable = ""; });
 
 function configured() {
   vi.stubEnv("APP_MODE", "connected");
@@ -30,6 +32,11 @@ describe("Production readiness", () => {
     configured();
     expect(await productionReady()).toBe(true);
     query.result = { error: { message: "private database failure" } };
+    expect(await productionReady()).toBe(false);
+  });
+  it("rejects a reachable database missing required admin migrations", async () => {
+    configured();
+    query.missingTable = "staff_alert_reads";
     expect(await productionReady()).toBe(false);
   });
 });
