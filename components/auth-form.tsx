@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { CalendarDays, Sparkles } from "lucide-react";
 import { Brand } from "./brand";
 import { CleaningCompanion } from "./cleaning-companion";
+import { PasswordInput } from "./password-input";
 import styles from "./auth-experience.module.css";
 import { api, ActionButton, Message } from "./ui";
 export type AuthKind = "login" | "signup" | "forgot" | "reset";
@@ -224,10 +225,9 @@ export function AuthForm({
               {kind !== "forgot" && (
                 <div className="field">
                   <label htmlFor="auth-password">Password</label>
-                  <input
+                  <PasswordInput
                     id="auth-password"
                     name="password"
-                    type="password"
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
                     onBlur={() => setPasswordTouched(true)}
@@ -265,10 +265,10 @@ export function AuthForm({
               {kind === "signup" && (
                 <div className="field">
                   <label htmlFor="auth-confirm-password">Repeat password</label>
-                  <input
+                  <PasswordInput
                     id="auth-confirm-password"
                     name="confirmPassword"
-                    type="password"
+                    visibilityLabel="repeated password"
                     autoComplete="new-password"
                     value={confirmPassword}
                     onChange={(event) => setConfirmPassword(event.target.value)}
@@ -323,7 +323,9 @@ export function AuthForm({
               <ActionButton
                 path="demo"
                 body={{
-                  role: /^\/(staff|admin)(\/|$)/.test(next) ? "staff" : "customer",
+                  role: /^\/(staff|admin)(\/|$)/.test(next)
+                    ? "staff"
+                    : "customer",
                   next,
                 }}
                 className="btn"

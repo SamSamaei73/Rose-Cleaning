@@ -118,11 +118,34 @@ export function fail(error: unknown) {
 }
 export function checkOrigin(request: Request) {
   const origin = request.headers.get("origin");
-  if (!origin || origin !== new URL(siteUrl()).origin)
-    throw new AppError(
-      "This request could not be verified. Reload the page and try again.",
-      403,
-    );
+  const configured = new URL(siteUrl());
+  if (origin === configured.origin) return;
+  // Development can be opened through either loopback name. Only allow the
+  // current request's own origin, with the configured scheme and port.
+  if (process.env.NODE_ENV === "development" && origin) {
+    try {
+      const submitted = new URL(origin);
+      const loopback = new Set(["localhost", "127.0.0.1", "[::1]"]);
+      // Next.js may normalise request.url to localhost in development; Host
+      // retains the loopback address the browser actually opened.
+      const requestHost =
+        request.headers.get("host") || new URL(request.url).host;
+      if (
+        loopback.has(configured.hostname) &&
+        loopback.has(submitted.hostname) &&
+        submitted.host === requestHost &&
+        submitted.protocol === configured.protocol &&
+        submitted.port === configured.port
+      )
+        return;
+    } catch {
+      // Malformed origins fail the same check as untrusted origins.
+    }
+  }
+  throw new AppError(
+    "This request could not be verified. Reload the page and try again.",
+    403,
+  );
 }
 export async function readBody(request: Request) {
   if (!request.headers.get("content-type")?.includes("application/json"))
