@@ -28,6 +28,14 @@ failures log a random reference, stage and safe provider/database code, never an
 email, password, token, response body or secret key. Local Rose test accounts on a
 hosted project receive an explicit local-only message before credential exchange.
 
+The connected local operational check also exposed support read receipts rejecting
+Postgres timestamps containing a UTC offset. That validation now accepts offsets,
+preserves microsecond precision and caps future instants. The local browser workflow
+verified cleaner/hour edits, booking confirmation and completion, offline payment
+persistence without automatic charging, private attachments, customer/staff messages,
+notification read state and role restrictions. This does not establish those writes
+or either intended staff login on production; those remain pending provisioning.
+
 ## Provision the intended production accounts once
 
 Obtain two distinct, owner-approved real email addresses. Load the **production**
