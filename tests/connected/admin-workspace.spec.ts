@@ -2,10 +2,11 @@ import { test, expect, type BrowserContext } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import { randomBytes, randomUUID } from "node:crypto";
 import sharp from "sharp";
-const origin = "http://localhost:3000";
 test("admin operations persist: cleaner, request, receipt, messages, notifications and access restrictions", async ({
   browser,
+  baseURL,
 }) => {
+  const origin = baseURL!;
   test.setTimeout(360000);
   const db = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -335,16 +336,21 @@ test("admin operations persist: cleaner, request, receipt, messages, notificatio
       },
     });
     expect(chat.status()).toBe(200);
+    const readReceipt = page.waitForResponse(r => r.url().endsWith(`/support/${conversationId}/read`) && r.request().method() === "POST");
     await page.goto(`/admin/support?conversation=${conversationId}`);
+    expect((await readReceipt).status()).toBe(200);
     await expect(page.getByRole("log")).toContainText(
       "Can you confirm the visit details?",
     );
+    await expect(page.getByLabel("I am available for live support")).toBeVisible();
+    const delivery = page.waitForResponse(r => r.url().endsWith(`/support/${conversationId}/message`) && r.request().method() === "POST");
     await page
       .getByLabel("Message", { exact: true })
       .fill("Your visit details are saved with Rose.");
     await page
       .getByRole("button", { name: "Send message", exact: true })
       .click();
+    expect((await delivery).status()).toBe(200);
     await expect(page.getByRole("log")).toContainText(
       "Your visit details are saved with Rose.",
     );
