@@ -1,7 +1,8 @@
 "use client";
 import { CleaningLoader } from "./cleaning-loader";
 import Link from "@/components/app-link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { TermsConsent, termsRequiredMessage } from "./terms-consent";
 import { CalendarDays, Sparkles } from "lucide-react";
 import { Brand } from "./brand";
 import { CleaningCompanion } from "./cleaning-companion";
@@ -36,12 +37,14 @@ export function AuthForm({
   demo,
   configured,
   next,
+  termsVersion,
   error: initialError,
 }: {
   kind: AuthKind;
   demo: boolean;
   configured: boolean;
   next: string;
+  termsVersion?: string;
   error?: string;
 }) {
   const [error, setError] = useState(initialError || "");
@@ -54,6 +57,38 @@ export function AuthForm({
   const [passwordTouched, setPasswordTouched] = useState(false);
   const [confirmationTouched, setConfirmationTouched] = useState(false);
   const [verification, setVerification] = useState(false);
+  const [name, setName] = useState("");
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [termsError, setTermsError] = useState("");
+  const termsRef = useRef<HTMLInputElement>(null);
+  // Keep typed name and email if the customer leaves to read the Terms.
+  // Passwords are never stored.
+  const draftKey = "rose-signup-draft";
+  useEffect(() => {
+    if (kind !== "signup") return;
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(draftKey) || "null");
+      // Browser storage is unavailable during server rendering, so the saved
+      // draft can only be restored after hydration.
+      if (saved && typeof saved === "object") {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        if (typeof saved.name === "string") setName(saved.name);
+        if (typeof saved.email === "string") setEmail(saved.email);
+      }
+    } catch {}
+  }, [kind]);
+  useEffect(() => {
+    if (kind !== "signup") return;
+    try {
+      sessionStorage.setItem(draftKey, JSON.stringify({ name, email }));
+    } catch {}
+  }, [kind, name, email]);
+  const requireTerms = () => {
+    if (kind !== "signup" || termsAccepted) return true;
+    setTermsError(termsRequiredMessage);
+    termsRef.current?.focus();
+    return false;
+  };
   const [cooldown, setCooldown] = useState(0);
   useEffect(() => {
     if (!cooldown) return;
@@ -145,10 +180,12 @@ export function AuthForm({
                 setConfirmPassword(repeatedPassword);
                 setPasswordTouched(true);
                 setConfirmationTouched(true);
-                if (
-                  enteredPassword.length < 12 ||
-                  enteredPassword !== repeatedPassword
-                ) {
+                const passwordsValid =
+                  enteredPassword.length >= 12 &&
+                  enteredPassword === repeatedPassword;
+                // Show every problem at once; focus the first one.
+                if (!termsAccepted) setTermsError(termsRequiredMessage);
+                if (!passwordsValid) {
                   const field = event.currentTarget.elements.namedItem(
                     enteredPassword.length < 12
                       ? "password"
@@ -157,6 +194,7 @@ export function AuthForm({
                   if (field instanceof HTMLInputElement) field.focus();
                   return;
                 }
+                if (!requireTerms()) return;
               }
               setBusy(true);
               let navigating = false;
@@ -171,7 +209,14 @@ export function AuthForm({
                   password: form.get("password") || undefined,
                   name: form.get("name") || undefined,
                   next,
+                  ...(kind === "signup"
+                    ? { termsAccepted, termsVersion }
+                    : {}),
                 });
+                if (kind === "signup")
+                  try {
+                    sessionStorage.removeItem(draftKey);
+                  } catch {}
                 if (result.redirect) {
                   window.location.assign(result.redirect);
                   navigating = true;
@@ -183,7 +228,11 @@ export function AuthForm({
                   }
                 }
               } catch (e) {
-                setError((e as Error).message);
+                const text = (e as Error).message;
+                if (text === termsRequiredMessage) {
+                  setTermsError(text);
+                  termsRef.current?.focus();
+                } else setError(text);
               } finally {
                 if (!navigating) setBusy(false);
               }
@@ -204,6 +253,8 @@ export function AuthForm({
                   <input
                     id="auth-name"
                     name="name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
                     autoComplete="name"
                     required
                     minLength={2}
@@ -298,30 +349,23 @@ export function AuthForm({
                   )}
                 </div>
               )}
+              {kind === "signup" && (
+                <TermsConsent
+                  id="auth-terms"
+                  ref={termsRef}
+                  checked={termsAccepted}
+                  error={termsError}
+                  onChange={(checked) => {
+                    setTermsAccepted(checked);
+                    if (checked) setTermsError("");
+                  }}
+                />
+              )}
             </fieldset>
             {kind === "login" && (
               <Link href="/forgot-password" className="text-link auth-recovery">
                 Forgotten your password?
               </Link>
-            )}
-            {kind === "signup" && (
-              <p className="small">
-                Registration is free; cleaning services are paid. Our{" "}
-                <Link
-                  href="/terms"
-                  className="btn secondary small action-link inline-action"
-                >
-                  terms
-                </Link>{" "}
-                and{" "}
-                <Link
-                  href="/privacy"
-                  className="btn secondary small action-link inline-action"
-                >
-                  privacy notice
-                </Link>{" "}
-                remain drafts awaiting approval.
-              </p>
             )}
             {demo ? (
               <ActionButton
@@ -357,6 +401,7 @@ export function AuthForm({
                   disabled={unavailable || busy || verification}
                   onClick={async () => {
                     if (unavailable || busy || verification) return;
+                    if (!requireTerms()) return;
                     setBusy(true);
                     setGoogleBusy(true);
                     setError("");
@@ -367,11 +412,18 @@ export function AuthForm({
                         action: "google",
                         intent: kind,
                         next,
+                        ...(kind === "signup"
+                          ? { termsAccepted, termsVersion }
+                          : {}),
                       });
                       window.location.assign(result.redirect);
                       navigating = true;
                     } catch (e) {
-                      setError((e as Error).message);
+                      const text = (e as Error).message;
+                      if (text === termsRequiredMessage) {
+                        setTermsError(text);
+                        termsRef.current?.focus();
+                      } else setError(text);
                     } finally {
                       if (!navigating) {
                         setBusy(false);

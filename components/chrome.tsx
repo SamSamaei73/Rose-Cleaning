@@ -135,7 +135,7 @@ export function Footer() {
         </div>
         <div className="footer-links">
           <h3>The details</h3>
-          <Link href="/terms">Terms · draft</Link>
+          <Link href="/terms">Terms and Conditions</Link>
           <Link href="/privacy">Privacy · draft</Link>
           <Link href="/cancellation">Cancellation · draft</Link>
           <a href={brand.instagramHref}>{brand.instagram}</a>

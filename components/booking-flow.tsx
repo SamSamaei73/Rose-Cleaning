@@ -857,9 +857,17 @@ export function BookingFlow({
                 </details>
               ) : (
                 <p className="small">
-                  Booking terms and policies are drafts awaiting approval. This
-                  records your request and acknowledgement, not acceptance of
-                  unapproved legal terms.
+                  Rose services are provided under our{" "}
+                  <a
+                    className="text-link"
+                    href="/terms"
+                    target="_blank"
+                    rel="noopener"
+                  >
+                    Terms and Conditions
+                    <span className="sr-only"> (opens in a new tab)</span>
+                  </a>
+                  .
                 </p>
               )}
               {signedIn ? (

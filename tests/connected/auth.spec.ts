@@ -53,6 +53,8 @@ test("email verification, password recovery, magic link and persistent logout", 
       email,
       password,
       next: "/dashboard/services/regular",
+      termsAccepted: true,
+      termsVersion: "2026-11-11",
     },
   });
   expect(signup.status()).toBe(200);

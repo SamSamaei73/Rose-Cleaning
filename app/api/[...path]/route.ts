@@ -13,6 +13,11 @@ import {
 import { adminPost } from "@/lib/server/admin";
 import { exportPrivateRecords } from "@/lib/server/account-records";
 import { authenticate } from "@/lib/server/auth-actions";
+import {
+  hasAcceptedTerms,
+  recordTermsAcceptance,
+  requireTermsInput,
+} from "@/lib/server/terms";
 import { submitCleaningRequest } from "@/lib/server/cleaning-requests";
 import { saveContact } from "@/lib/server/contact";
 import { randomUUID } from "node:crypto";
@@ -422,11 +427,22 @@ export async function POST(
           profile: profileSchema,
           address: addressSchema,
           next: z.string().optional(),
+          termsAccepted: z.boolean().optional(),
+          termsVersion: z.string().max(40).optional(),
         })
         .strict()
         .parse(body);
       if (isDemo())
         throw new AppError("Use a connected account for onboarding.");
+      // Customers without an acceptance record (Google sign-in, a failed save
+      // at signup, or accounts created before the Terms were published) must
+      // accept here; the checkbox is never pre-ticked and nothing is backfilled.
+      if (!(await hasAcceptedTerms(session.user.id)))
+        await recordTermsAcceptance(
+          session.user.id,
+          requireTermsInput(value),
+          "onboarding",
+        );
       const { error } = await supabaseAdmin().rpc("complete_profile", {
         p_actor: session.user.id,
         p_profile: value.profile,
