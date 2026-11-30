@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
+import { Headset, X } from "lucide-react";
 import { SupportInbox } from "./support-inbox";
 export function SupportWidget() {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -27,7 +28,14 @@ export function SupportWidget() {
     const timer = setInterval(check, 30000);
     return () => clearInterval(timer);
   }, []);
-  if (path.startsWith("/admin") || path.startsWith("/staff")) return null;
+  // Account-entry forms keep their actions unobstructed; help is linked from
+  // the page itself and the widget needs a signed-in session anyway.
+  if (
+    path.startsWith("/admin") ||
+    path.startsWith("/staff") ||
+    /^\/(login|signup|forgot-password|reset-password|complete-profile)(\/|$)/.test(path)
+  )
+    return null;
   return (
     <>
       <button
@@ -38,9 +46,15 @@ export function SupportWidget() {
           dialog.current?.showModal();
         }}
         aria-haspopup="dialog"
-        aria-label={`Rose support${unread ? `, ${unread} unread messages` : ""}`}
+        aria-label={`Support${unread ? `, ${unread} unread messages` : ""}`}
       >
-        Rose support{unread > 0 && <span>{unread}</span>}
+        <Headset aria-hidden="true" size={18} strokeWidth={1.75} />
+        <span className="support-trigger-label">Support</span>
+        {unread > 0 && (
+          <span className="support-trigger-count" aria-hidden="true">
+            {unread}
+          </span>
+        )}
       </button>
       <dialog
         className="rose-support-dialog"
@@ -54,16 +68,16 @@ export function SupportWidget() {
         }}
       >
         <div className="support-dialog-heading">
-          <h2>Rose support</h2>
+          <h2>Support</h2>
           <button
-            className="btn secondary small"
+            className="support-dialog-close"
             aria-label="Close support"
             onClick={() => dialog.current?.close()}
           >
-            Close ×
+            <X aria-hidden="true" size={22} strokeWidth={1.75} />
           </button>
         </div>
-        <p className="small">Text chat with a human member of Rose’s team.</p>
+        <p className="small">Contact our customer support team. A member of staff will respond to your message.</p>
         {open && <SupportInbox compact />}
       </dialog>
     </>
