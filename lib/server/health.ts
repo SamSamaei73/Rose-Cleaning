@@ -21,6 +21,8 @@ export async function productionReady(): Promise<boolean> {
       ["booking_balances", "booking_id,outstanding_pence"],
       ["support_messages", "id"],
       ["staff_alert_reads", "alert_id,staff_id,read_at"],
+      ["terms_versions", "version,content_sha256,is_current"],
+      ["terms_acceptances", "user_id,terms_version,accepted_at,flow"],
     ];
     const client = supabaseAdmin();
     const checks = await Promise.all(requiredSchema.map(([table, columns]) =>
