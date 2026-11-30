@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const state = vi.hoisted(() => ({ update: vi.fn(), lessThan: vi.fn() }));
+const state = vi.hoisted(() => ({ update: vi.fn(), lessThan: vi.fn(), historyBefore: vi.fn() }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock("./server/auth", () => ({
   getSession: async () => ({ user: { id: "staff" }, role: "admin" }),
@@ -10,7 +10,9 @@ vi.mock("./server/config", () => ({ isDemo: () => false, siteUrl: () => "https:/
 vi.mock("./server/email", () => ({ dispatchNotifications: vi.fn() }));
 vi.mock("./server/http", async original => ({ ...await original<typeof import("./server/http")>(), rateLimit: vi.fn() }));
 vi.mock("./server/supabase", () => ({ supabaseAdmin: () => ({
-  from: () => ({
+  from: (table: string) => table === "support_messages" ? {
+    select: () => ({ eq: () => ({ order: () => ({ limit: () => ({ lt: state.historyBefore }) }) }) }),
+  } : ({
     select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: "conversation" }, error: null }) }) }),
     update: (value: unknown) => {
       state.update(value);
@@ -18,7 +20,7 @@ vi.mock("./server/supabase", () => ({ supabaseAdmin: () => ({
     },
   }),
 }) }));
-import { supportPost } from "./server/support";
+import { supportGet, supportPost } from "./server/support";
 
 const request = new Request("https://rosecleaning.uk/api/support");
 const path = "support/01234567-89ab-4cde-8f01-234567890abc/read";
@@ -27,6 +29,21 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-11-29T12:00:00.000Z"));
   state.lessThan.mockResolvedValue({ error: null });
+  state.historyBefore.mockResolvedValue({ data: [], error: null });
+});
+
+describe("Support history", () => {
+  it("accepts the exact Postgres timestamp when loading earlier messages", async () => {
+    const before = "2026-11-29T11:59:59.123456+00:00";
+    const request = new Request(`https://rosecleaning.uk/api/support?before=${encodeURIComponent(before)}`);
+    expect((await supportGet(request, path.replace("/read", ""))).messages).toEqual([]);
+    expect(state.historyBefore).toHaveBeenCalledWith("created_at", before);
+  });
+  it("rejects an ambiguous history cursor", async () => {
+    const request = new Request("https://rosecleaning.uk/api/support?before=2026-11-29T11:59:59");
+    await expect(supportGet(request, path.replace("/read", ""))).rejects.toThrow();
+    expect(state.historyBefore).not.toHaveBeenCalled();
+  });
 });
 afterEach(() => vi.useRealTimers());
 
