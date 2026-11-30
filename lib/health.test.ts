@@ -39,4 +39,9 @@ describe("Production readiness", () => {
     query.missingTable = "staff_alert_reads";
     expect(await productionReady()).toBe(false);
   });
+  it.each(["terms_versions", "terms_acceptances"])("rejects an unapplied Terms migration (%s)", async (table) => {
+    configured();
+    query.missingTable = table;
+    expect(await productionReady()).toBe(false);
+  });
 });

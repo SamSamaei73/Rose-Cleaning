@@ -170,10 +170,25 @@ test("14 anonymous account and staff routes require login", async ({ page, reque
 test("15 registration and recovery forms enforce input constraints", async ({ page }) => {
   await page.goto("/signup");
   await expect(page.getByLabel("Password", { exact: true })).toHaveAttribute("minlength", "12");
+  const acceptance = page.getByRole("checkbox", { name: "I have read and agree to the Terms and Conditions" });
+  await expect(acceptance).not.toBeChecked();
+  await expect(page.getByRole("link", { name: "Terms and Conditions (opens in a new tab)" })).toHaveAttribute("href", "/terms");
   expect(await page.locator("form").evaluate((f: HTMLFormElement) => f.checkValidity())).toBe(false);
   await page.goto("/forgot-password");
   await expect(page.getByLabel("Email address", { exact: true })).toBeVisible();
   expect(await page.locator("form").evaluate((f: HTMLFormElement) => f.checkValidity())).toBe(false);
+});
+
+test("19 published Terms and support controls are available", async ({ page }) => {
+  for (const path of ["/terms", "/terms/2026-11-11"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 2, name: /^25\. Contact Us$/ })).toBeVisible();
+  }
+  await page.getByRole("button", { name: "Support", exact: true }).click();
+  const support = page.locator("dialog.rose-support-dialog");
+  await expect(support).toBeVisible();
+  await support.getByRole("button", { name: "Close support", exact: true }).click();
+  await expect(support).toBeHidden();
 });
 
 test("16 expired authentication links fail safely", async ({ page }) => {
