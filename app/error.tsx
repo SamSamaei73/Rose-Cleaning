@@ -9,7 +9,7 @@ export default function ErrorPage({ reset }: { reset: () => void }) {
         or check the backend configuration if you are setting up Rose.
       </p>
       <div>
-        <button className="btn" onClick={reset}>
+        <button type="button" className="btn" onClick={reset}>
           Try again
         </button>
       </div>

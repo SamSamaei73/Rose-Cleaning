@@ -98,16 +98,18 @@ export function MobileNav() {
       >
         <div className="navigation-sheet">
           <div className="navigation-top">
-            <a
-              href={brand.phoneHref}
-              className="navigation-phone"
-            >
+            <a href={brand.phoneHref} className="navigation-phone">
               Call Rose
             </a>
             <div onClick={close}>
               <Brand compact />
             </div>
-            <button className="menu-close" onClick={close} autoFocus>
+            <button
+              type="button"
+              className="menu-close"
+              onClick={close}
+              autoFocus
+            >
               Close
             </button>
           </div>
@@ -138,12 +140,8 @@ export function MobileNav() {
             </div>
           </div>
           <div className="navigation-bottom">
-            <a href={brand.phoneHref}>
-              {brand.phone}
-            </a>
-            <a href={`mailto:${brand.email}`}>
-              {brand.email}
-            </a>
+            <a href={brand.phoneHref}>{brand.phone}</a>
+            <a href={`mailto:${brand.email}`}>{brand.email}</a>
           </div>
         </div>
       </dialog>

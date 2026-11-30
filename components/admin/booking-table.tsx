@@ -86,6 +86,7 @@ export function OperationalBookingTable({
                   <td className="table-money">{money(b.quote.totalPence)}</td>
                   <td>
                     <button
+                      type="button"
                       className="admin-icon-button"
                       aria-label={`Actions for ${b.id.slice(0, 8)}`}
                       onClick={() => manage(b)}
@@ -122,6 +123,7 @@ export function OperationalBookingTable({
                 </p>
               </div>
               <button
+                type="button"
                 className="admin-icon-button"
                 aria-label="Close booking actions"
                 onClick={() => dialog.current?.close()}

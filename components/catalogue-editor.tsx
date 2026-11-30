@@ -51,12 +51,14 @@ export function CatalogueEditor({
       </div>
       <div className="tab-buttons">
         <button
+          type="button"
           className={tab === "services" ? "active" : ""}
           onClick={() => setTab("services")}
         >
           Services & extras
         </button>
         <button
+          type="button"
           className={tab === "pricing" ? "active" : ""}
           onClick={() => setTab("pricing")}
         >
@@ -88,6 +90,7 @@ export function CatalogueEditor({
             </select>
           </div>
           <button
+            type="button"
             className="btn secondary"
             onClick={() =>
               setSelected({

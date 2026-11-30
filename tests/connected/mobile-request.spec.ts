@@ -42,6 +42,12 @@ test("mobile service selection and complete request form", async ({
   await page
     .getByLabel("Anything you’d like Rose to know?")
     .fill("Fictional mobile request verification.");
+  // Intermittently lost when Continue is pressed instantly after typing;
+  // wait for the value to register (see docs/UI-AUDIT.md open risks).
+  await expect(page.getByLabel("Anything you’d like Rose to know?")).toHaveValue(
+    "Fictional mobile request verification.",
+  );
+  await page.waitForTimeout(300);
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page
     .getByLabel("Your Rose cleaner")

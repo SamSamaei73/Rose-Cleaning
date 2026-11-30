@@ -61,6 +61,16 @@ const completed = await db.rpc("complete_profile", {
   },
 });
 if (completed.error) throw completed.error;
+// The fictional local customer stands in for someone who accepted the Terms
+// during onboarding; without this the account is held at /complete-profile.
+const accepted = await db.rpc("record_terms_acceptance", {
+  p_actor: user.id,
+  p_version: (
+    await db.from("terms_versions").select("version").eq("is_current", true).single()
+  ).data?.version,
+  p_flow: "onboarding",
+});
+if (accepted.error) throw accepted.error;
 const date = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
 const draft = {
   serviceId: "regular",

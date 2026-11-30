@@ -87,6 +87,7 @@ export function BookingActions({
           )}
         {staff && active && (
           <button
+            type="button"
             className="btn secondary"
             onClick={() => setProposing(!proposing)}
           >

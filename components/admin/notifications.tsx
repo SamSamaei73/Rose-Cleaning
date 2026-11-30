@@ -87,6 +87,7 @@ export function StaffNotifications({ initial }: { initial: NotificationFeed }) {
         )}
       </Link>
       <button
+        type="button"
         className="admin-icon-button"
         aria-label={`Notifications, ${feed.unread} unread`}
         aria-haspopup="dialog"
@@ -112,6 +113,7 @@ export function StaffNotifications({ initial }: { initial: NotificationFeed }) {
               <p className="small">{feed.unread} unread</p>
             </div>
             <button
+              type="button"
               className="admin-icon-button"
               aria-label="Close notifications"
               onClick={() => setOpen(false)}
@@ -122,6 +124,7 @@ export function StaffNotifications({ initial }: { initial: NotificationFeed }) {
           <Message error={error} />
           {feed.unread > 0 && (
             <button
+              type="button"
               className="btn secondary small"
               disabled={busy}
               onClick={() => void mark()}
@@ -152,6 +155,7 @@ export function StaffNotifications({ initial }: { initial: NotificationFeed }) {
                 </small>
                 {!n.is_read && (
                   <button
+                    type="button"
                     className="text-button"
                     disabled={busy}
                     onClick={() => void mark(n.id)}
@@ -167,6 +171,7 @@ export function StaffNotifications({ initial }: { initial: NotificationFeed }) {
           <div className="actions">
             {page > 0 && (
               <button
+                type="button"
                 className="btn secondary small"
                 onClick={() => setPage(page - 1)}
               >
@@ -175,13 +180,18 @@ export function StaffNotifications({ initial }: { initial: NotificationFeed }) {
             )}
             {(page + 1) * 20 < feed.total && (
               <button
+                type="button"
                 className="btn secondary small"
                 onClick={() => setPage(page + 1)}
               >
                 Older
               </button>
             )}
-            <button className="text-button" onClick={() => void refresh()}>
+            <button
+              type="button"
+              className="text-button"
+              onClick={() => void refresh()}
+            >
               Refresh
             </button>
           </div>
