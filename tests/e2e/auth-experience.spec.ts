@@ -26,7 +26,10 @@ for (const width of [1440, 1024, 768, 390, 320]) {
         smallInputs: [...document.querySelectorAll("input")].filter(
           (input) => parseFloat(getComputedStyle(input).fontSize) < 16,
         ).length,
+        // The inline Terms document link is deliberately underlined; action
+        // and navigation controls retain the existing plain styling.
         underlines: [...document.querySelectorAll("a, button")].filter((link) =>
+          !link.closest(".terms-consent") &&
           getComputedStyle(link).textDecorationLine.includes("underline"),
         ).length,
       }));
@@ -34,6 +37,9 @@ for (const width of [1440, 1024, 768, 390, 320]) {
       expect(audit.font.toLowerCase()).toContain("manrope");
       expect(audit.smallInputs).toBe(0);
       expect(audit.underlines).toBe(0);
+      if (route === "/signup") {
+        await expect(page.locator(".terms-consent a")).toHaveCSS("text-decoration-line", "underline");
+      }
     }
     expect(errors).toEqual([]);
   });

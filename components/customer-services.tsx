@@ -20,6 +20,7 @@ export function CustomerServices({ catalogue }: { catalogue: Catalogue }) {
     <div className="stack">
       <div className="actions">
         <button
+          type="button"
           className="btn secondary small"
           onClick={() => move(-1)}
           aria-label="Previous services"
@@ -27,6 +28,7 @@ export function CustomerServices({ catalogue }: { catalogue: Catalogue }) {
           ← Previous
         </button>
         <button
+          type="button"
           className="btn secondary small"
           onClick={() => move(1)}
           aria-label="Next services"

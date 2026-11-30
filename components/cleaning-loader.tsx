@@ -68,10 +68,14 @@ function LoadingContent({ active, label }: { active: boolean; label: string }) {
       <h2>This is taking longer than expected</h2>
       <p>You can reload this page or return to the previous one.</p>
       <div className="button-row">
-        <button className="btn" onClick={() => location.reload()}>
+        <button type="button" className="btn" onClick={() => location.reload()}>
           Reload page
         </button>
-        <button className="btn secondary" onClick={() => history.back()}>
+        <button
+          type="button"
+          className="btn secondary"
+          onClick={() => history.back()}
+        >
           Go back
         </button>
       </div>

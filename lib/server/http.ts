@@ -14,6 +14,14 @@ const errors: Record<string, [number, string]> = {
     409,
     "This amount exceeds the current outstanding balance. Refresh the record and check the payment.",
   ],
+  TERMS_REQUIRED: [
+    400,
+    "Please accept the Terms and Conditions to create your account.",
+  ],
+  TERMS_VERSION_STALE: [
+    409,
+    "Our Terms and Conditions have been updated. Please review the latest version and accept it to continue.",
+  ],
   PROFILE_INCOMPLETE: [
     409,
     "Complete your profile and default address before requesting a clean.",

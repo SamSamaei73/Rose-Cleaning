@@ -97,7 +97,7 @@ export default async function Dashboard({
       )}
       {unread > 0 && (
         <Link className="notice" href="/dashboard/support">
-          {unread} unread message{unread === 1 ? "" : "s"} from Rose support
+          {unread} unread message{unread === 1 ? "" : "s"} from support
         </Link>
       )}
       <div className="dashboard-welcome">

@@ -140,6 +140,7 @@ export function AccountSettings({
               </p>
               <div className="actions">
                 <button
+                  type="button"
                   className="btn secondary small"
                   onClick={() => setEditing(a)}
                 >

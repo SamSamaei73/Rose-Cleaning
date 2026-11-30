@@ -67,6 +67,7 @@ export function StaffBookings({
           />
         </div>
         <button
+          type="button"
           className="btn secondary small"
           style={{ alignSelf: "end" }}
           onClick={() => {
@@ -97,7 +98,10 @@ export function StaffBookings({
               {filtered.map((b) => (
                 <tr key={b.id}>
                   <td>
-                    <Link className="btn secondary small" href={`/staff/bookings/${b.id}`}>
+                    <Link
+                      className="btn secondary small"
+                      href={`/staff/bookings/${b.id}`}
+                    >
                       {b.customer_name}
                     </Link>
                     <small>

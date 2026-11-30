@@ -53,7 +53,7 @@ test("private support persists guest/customer messages and live staff replies", 
       if (kind === "customer") await ownerPage.goto(`/dashboard/support?conversation=${id}`);
       else {
         await ownerPage.goto("/");
-        await ownerPage.getByRole("button", { name: /^Rose support/ }).click();
+        await ownerPage.getByRole("button", { name: /^Support/ }).click();
       }
       const conversationButton = ownerPage.getByRole("button", { name: new RegExp(subject) });
       await conversationButton.click();

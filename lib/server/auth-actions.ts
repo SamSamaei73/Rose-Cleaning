@@ -9,6 +9,7 @@ import { customerDestination, safeDestination } from "./onboarding";
 import { supabaseAdmin } from "./supabase";
 import { startGoogleSignIn } from "./google-auth";
 import { accountUnavailable, passwordFailure } from "./auth-failures";
+import { recordTermsAcceptance, requireTermsInput } from "./terms";
 
 export async function authenticate(request: Request, body: unknown) {
   const input = authSchema.parse(body);
@@ -27,7 +28,15 @@ export async function authenticate(request: Request, body: unknown) {
     throw new AppError(
       "Real account access is unavailable in the separate demo. Use the connected application to register.",
     );
-  if (input.action === "google") return startGoogleSignIn(request, input);
+  if (input.action === "google")
+    return startGoogleSignIn(request, {
+      ...input,
+      termsVersion:
+        input.intent === "signup" ? requireTermsInput(input) : undefined,
+    });
+  // Acceptance is checked before any account is created.
+  const termsVersion =
+    input.action === "signup" ? requireTermsInput(input) : undefined;
   await rateLimit(request, `auth:${input.action}`, 15);
   if (
     ["signup", "resend", "forgot", "magic"].includes(input.action) &&
@@ -89,6 +98,19 @@ export async function authenticate(request: Request, body: unknown) {
       throw new AppError(
         "Unable to register. Check your details or try signing in.",
       );
+    // Supabase returns an obfuscated user with no identities when the email
+    // is already registered. Only a genuinely new account gets a record.
+    if (data.user && data.user.identities?.length && termsVersion) {
+      try {
+        await recordTermsAcceptance(data.user.id, termsVersion, "email_signup");
+      } catch (failure) {
+        // The account exists but onboarding stays incomplete: the customer is
+        // asked to accept again before any protected feature is available.
+        console.error("Unable to record signup terms acceptance", {
+          type: failure instanceof Error ? failure.message : "UnknownError",
+        });
+      }
+    }
     return data.session
       ? { redirect: `/complete-profile?next=${encodeURIComponent(target)}` }
       : {

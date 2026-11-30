@@ -159,6 +159,8 @@ test("admin operations persist: cleaner, request, receipt, messages, notificatio
             is_default: true,
           },
           next: "/dashboard",
+          termsAccepted: true,
+          termsVersion: "2026-11-11",
         },
       },
     );

@@ -107,8 +107,8 @@ export function SupportInbox({
     <div className={`stack support-inbox ${compact ? "compact" : ""}`}>
       <p role="status">
         {online
-          ? "Rose support is available. A member of our team will reply."
-          : "Rose is currently offline. Leave a message and we’ll reply here when available."}
+          ? "Support is currently available. A member of staff will respond shortly."
+          : "Support is currently offline. Please leave a message and we will respond as soon as possible."}
       </p>
       <Message error={error} />
       {staff && (
@@ -123,6 +123,7 @@ export function SupportInbox({
       )}
       <div className="actions">
         <button
+          type="button"
           className="btn secondary small"
           onClick={() => {
             setCreating(true);
@@ -134,6 +135,7 @@ export function SupportInbox({
           New conversation
         </button>
         <button
+          type="button"
           className="btn secondary small"
           onClick={() => {
             void load();
@@ -146,6 +148,7 @@ export function SupportInbox({
       <div className="support-conversation-list" aria-label="Conversations">
         {conversations.map((c) => (
           <button
+            type="button"
             className={`support-conversation ${selected === c.id ? "selected" : ""}`}
             key={c.id}
             onClick={() => {
@@ -164,12 +167,16 @@ export function SupportInbox({
           </button>
         ))}
         {!conversations.length && !creating && (
-          <p>No conversations yet. Send Rose a message to get started.</p>
+          <p>
+            You have no conversations. Start a new conversation to contact
+            support.
+          </p>
         )}
       </div>
       {(page > 0 || conversations.length === 20) && (
         <div className="actions">
           <button
+            type="button"
             className="btn secondary small"
             disabled={!page}
             onClick={() => setPage((p) => p - 1)}
@@ -177,6 +184,7 @@ export function SupportInbox({
             Previous
           </button>
           <button
+            type="button"
             className="btn secondary small"
             disabled={conversations.length < 20}
             onClick={() => setPage((p) => p + 1)}
@@ -195,6 +203,7 @@ export function SupportInbox({
           >
             {messages.length >= 100 && (
               <button
+                type="button"
                 className="btn secondary small"
                 onClick={async () => {
                   const response = await fetch(
@@ -215,7 +224,7 @@ export function SupportInbox({
                 key={m.id}
               >
                 <strong>
-                  {m.sender_kind === "staff" ? "Rose team" : "Customer"}
+                  {m.sender_kind === "staff" ? "Support team" : "Customer"}
                 </strong>
                 <p>{m.body}</p>
                 <small>
@@ -229,6 +238,7 @@ export function SupportInbox({
           {staff && conversation && (
             <div className="actions">
               <button
+                type="button"
                 className="btn secondary small"
                 onClick={async () => {
                   try {
@@ -248,6 +258,7 @@ export function SupportInbox({
                   : "Close conversation"}
               </button>
               <button
+                type="button"
                 className="btn secondary small"
                 onClick={async () => {
                   try {
@@ -320,7 +331,7 @@ export function SupportInbox({
                 required
                 maxLength={150}
                 defaultValue={
-                  bookingId ? "Help with my booking" : "Rose support"
+                  bookingId ? "Help with my booking" : "General enquiry"
                 }
               />
             </div>
