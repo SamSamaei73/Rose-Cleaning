@@ -4,10 +4,10 @@ export default function Support() {
     <>
       <div className="portal-heading">
         <div>
-          <h1>Rose support</h1>
+          <h1>Support</h1>
           <p>
-            Your conversations with the Rose team. Report a booking issue from
-            its details page.
+            Your conversations with our support team. To report a problem with
+            a booking, use its details page.
           </p>
         </div>
       </div>
