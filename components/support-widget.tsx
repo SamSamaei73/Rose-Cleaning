@@ -33,12 +33,15 @@ export function SupportWidget() {
   if (
     path.startsWith("/admin") ||
     path.startsWith("/staff") ||
-    /^\/(login|signup|forgot-password|reset-password|complete-profile)(\/|$)/.test(path)
+    /^\/(login|signup|forgot-password|reset-password|complete-profile)(\/|$)/.test(
+      path,
+    )
   )
     return null;
   return (
     <>
       <button
+        type="button"
         className="rose-support-trigger"
         ref={trigger}
         onClick={() => {
@@ -70,6 +73,7 @@ export function SupportWidget() {
         <div className="support-dialog-heading">
           <h2>Support</h2>
           <button
+            type="button"
             className="support-dialog-close"
             aria-label="Close support"
             onClick={() => dialog.current?.close()}
@@ -77,7 +81,10 @@ export function SupportWidget() {
             <X aria-hidden="true" size={22} strokeWidth={1.75} />
           </button>
         </div>
-        <p className="small">Contact our customer support team. A member of staff will respond to your message.</p>
+        <p className="small">
+          Contact our customer support team. A member of staff will respond to
+          your message.
+        </p>
         {open && <SupportInbox compact />}
       </dialog>
     </>

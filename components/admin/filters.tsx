@@ -102,6 +102,7 @@ export function AdminFilters({
       )}
       {params.size > 0 && (
         <button
+          type="button"
           className="btn secondary small"
           onClick={() => {
             if (timer.current) clearTimeout(timer.current);
