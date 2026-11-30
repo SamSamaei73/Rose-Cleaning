@@ -970,9 +970,11 @@ export function BookingFlow({
               style={{
                 background: "none",
                 border: 0,
-                padding: 0,
+                padding: "10px 4px",
+                minHeight: 44,
                 color: "var(--berry)",
-                textDecoration: "none",
+                textDecoration: "underline",
+                textUnderlineOffset: 3,
               }}
               onClick={() => {
                 if (
