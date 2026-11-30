@@ -30,7 +30,7 @@ for rose_migration in supabase/migrations/*.sql; do
   case "$rose_migration" in supabase/migrations/000[1-5]_*) continue;; esac
   rose_upgrade_args+=(-f "$rose_migration")
 done
-psql "$rose_test_url" -v ON_ERROR_STOP=1 "${rose_upgrade_args[@]}" -f tests/db/managed-operations.sql -f tests/db/admin-workspace.sql > "$rose_log_dir/managed.log" 2>&1 || { cat "$rose_log_dir/managed.log"; exit 1; }
+psql "$rose_test_url" -v ON_ERROR_STOP=1 "${rose_upgrade_args[@]}" -f tests/db/terms-acceptance.sql -f tests/db/managed-operations.sql -f tests/db/admin-workspace.sql > "$rose_log_dir/managed.log" 2>&1 || { cat "$rose_log_dir/managed.log"; exit 1; }
 psql "$rose_test_url" -v ON_ERROR_STOP=1 -c "begin; select transition_booking('10000000-0000-4000-8000-000000000003',(select id from bookings where idempotency_key='70000000-0000-4000-8000-000000000003'),1,'confirm'); select pg_sleep(1); commit;" > "$rose_log_dir/managed-one.log" 2>&1 &
 rose_pid_one=$!
 psql "$rose_test_url" -v ON_ERROR_STOP=1 -c "begin; select transition_booking('10000000-0000-4000-8000-000000000003',(select id from bookings where idempotency_key='70000000-0000-4000-8000-000000000004'),1,'confirm'); select pg_sleep(1); commit;" > "$rose_log_dir/managed-two.log" 2>&1 &

@@ -204,6 +204,8 @@ test("connected customer request, staff fulfilment, private records and human me
           is_default: true,
         },
         next: "/dashboard/services/regular",
+        termsAccepted: true,
+        termsVersion: "2026-11-11",
       },
     });
     expect(onboarding.status()).toBe(200);

@@ -1020,3 +1020,155 @@ button.action-link:focus {
     inset 0 1px 0 #fff,
     0 2px 0 #e0cebc;
 }
+
+/* Inline text links: recognisable as links wherever they appear in copy. */
+a.text-link {
+  color: var(--rose);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+a.text-link:hover {
+  color: var(--berry, #6f2f3c);
+  text-decoration-thickness: 2px;
+}
+a.text-link:focus-visible {
+  outline: 2px solid var(--rose);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+/* Mandatory Terms acceptance on registration and onboarding. */
+.terms-consent {
+  display: grid;
+  gap: 6px;
+}
+.terms-consent .check-label {
+  align-items: center;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.terms-consent .check-label input {
+  width: 22px;
+  min-height: 22px;
+  height: 22px;
+  margin: 0;
+}
+.terms-consent label {
+  cursor: pointer;
+  font-weight: 400;
+}
+.auth-form-wrap .terms-consent a.text-link,
+.auth-form-wrap .terms-consent a.text-link:is(:hover, :focus, :active) {
+  display: inline;
+  font-size: inherit;
+  text-decoration: underline !important;
+  text-underline-offset: 3px;
+}
+.terms-consent input[aria-invalid="true"] {
+  outline: 2px solid #a12f46;
+  outline-offset: 2px;
+}
+
+/* Published legal documents. */
+.legal-document {
+  padding-bottom: 40px;
+}
+.legal-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin: 18px 0 0;
+  font-size: 15px;
+}
+.legal-meta div {
+  display: flex;
+  gap: 6px;
+}
+.legal-meta dt {
+  color: var(--muted);
+}
+.legal-meta dd {
+  margin: 0;
+  font-weight: 600;
+}
+.legal-prose {
+  gap: 16px;
+  line-height: 1.7;
+}
+.legal-prose p,
+.legal-prose li {
+  color: var(--ink);
+}
+.legal-prose ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+.legal-section {
+  display: grid;
+  gap: 12px;
+  scroll-margin-top: 110px;
+}
+.legal-section h2 {
+  font-size: clamp(21px, 4vw, 25px);
+  margin: 18px 0 0;
+}
+.legal-contents {
+  padding: 20px 22px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.7);
+}
+.legal-contents h2 {
+  font-size: 19px;
+  margin: 0 0 10px;
+}
+.legal-contents ol {
+  list-style: decimal;
+  margin: 0;
+  padding-left: 24px;
+  columns: 2 220px;
+  column-gap: 32px;
+}
+.legal-contents li {
+  padding: 3px 0;
+  break-inside: avoid;
+}
+.legal-contact {
+  display: grid;
+  gap: 4px;
+  font-style: normal;
+}
+.legal-updated {
+  margin-top: 12px;
+  font-weight: 600;
+}
+
+/* On phones the support launcher becomes a compact icon button so it does
+   not cover form actions; its accessible name is unchanged. */
+@media (max-width: 700px) {
+  .rose-support-trigger {
+    width: 52px;
+    height: 52px;
+    padding: 0;
+    justify-content: center;
+    gap: 0;
+  }
+  .rose-support-trigger .support-trigger-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .rose-support-trigger .support-trigger-count {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    margin: 0;
+  }
+}

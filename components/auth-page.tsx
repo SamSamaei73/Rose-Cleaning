@@ -3,6 +3,7 @@ import { isConfigured, isDemo } from "@/lib/server/config";
 import { getSession } from "@/lib/server/auth";
 import { customerDestination } from "@/lib/server/onboarding";
 import { redirect } from "next/navigation";
+import { currentTerms } from "@/lib/legal/terms";
 const authErrors: Record<string, string> = {
   "google-sign-in":
     "Google sign-in was not completed. Please try again or use your email and password.",
@@ -40,6 +41,7 @@ export async function AuthPage({
       demo={isDemo()}
       configured={isConfigured()}
       next={next}
+      termsVersion={currentTerms.version}
       error={
         params.error
           ? authErrors[params.error] ||

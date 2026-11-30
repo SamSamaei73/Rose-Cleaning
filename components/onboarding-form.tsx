@@ -1,23 +1,37 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { TermsConsent } from "./terms-consent";
 import type { Profile, Address } from "@/lib/types";
 import { api, Message } from "./ui";
 export function OnboardingForm({
   profile,
   address,
   next,
+  termsVersion,
 }: {
   profile: Profile;
   address?: Address;
   next: string;
+  /** Present only when this customer has no Terms acceptance on record. */
+  termsVersion?: string;
 }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [termsError, setTermsError] = useState("");
+  const termsRef = useRef<HTMLInputElement>(null);
+  const termsMessage = "Please accept the Terms and Conditions to continue.";
   return (
     <form
       className="card stack"
       onSubmit={async (e) => {
         e.preventDefault();
+        if (busy) return;
+        if (termsVersion && !termsAccepted) {
+          setTermsError(termsMessage);
+          termsRef.current?.focus();
+          return;
+        }
         setBusy(true);
         setError("");
         const f = new FormData(e.currentTarget);
@@ -35,6 +49,7 @@ export function OnboardingForm({
               is_default: true,
             },
             next,
+            ...(termsVersion ? { termsAccepted, termsVersion } : {}),
           });
           window.location.assign(result.redirect);
         } catch (e) {
@@ -132,7 +147,19 @@ export function OnboardingForm({
           booking.
         </small>
       </div>
-      <button className="btn" disabled={busy}>
+      {termsVersion && (
+        <TermsConsent
+          id="onboard-terms"
+          ref={termsRef}
+          checked={termsAccepted}
+          error={termsError}
+          onChange={(checked) => {
+            setTermsAccepted(checked);
+            if (checked) setTermsError("");
+          }}
+        />
+      )}
+      <button className="btn" type="submit" disabled={busy}>
         {busy ? "Saving…" : "Save and continue"}
       </button>
     </form>

@@ -141,6 +141,8 @@ export const authSchema = z.discriminatedUnion("action", [
       action: z.literal("google"),
       intent: z.enum(["login", "signup"]),
       next: z.string().max(500).optional(),
+      termsAccepted: z.boolean().optional(),
+      termsVersion: z.string().max(40).optional(),
     })
     .strict(),
   z
@@ -150,6 +152,8 @@ export const authSchema = z.discriminatedUnion("action", [
       email: z.email().max(254),
       password: z.string().min(12).max(200),
       next: z.string().max(500).optional(),
+      termsAccepted: z.boolean().optional(),
+      termsVersion: z.string().max(40).optional(),
     })
     .strict(),
   z

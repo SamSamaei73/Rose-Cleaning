@@ -6,6 +6,7 @@ import { requireConfiguration, siteUrl } from "./config";
 import { AppError, rateLimit } from "./http";
 import { seal, unseal } from "./signing";
 import { supabaseAdmin, supabaseServer } from "./supabase";
+import { recordTermsAcceptance } from "./terms";
 
 const contextCookie = "rose_google_context";
 const contextLifetime = 10 * 60;
@@ -16,6 +17,8 @@ type GoogleContext = {
   intent: "login" | "signup";
   next: string;
   expires: number;
+  /** Terms version the customer accepted on the signup form, if any. */
+  terms?: string;
 };
 
 function safeDestination(value?: string) {
@@ -28,7 +31,7 @@ function safeDestination(value?: string) {
 
 export async function startGoogleSignIn(
   request: Request,
-  input: { intent: "login" | "signup"; next?: string },
+  input: { intent: "login" | "signup"; next?: string; termsVersion?: string },
 ) {
   requireConfiguration();
   try {
@@ -70,6 +73,7 @@ export async function startGoogleSignIn(
         intent: input.intent,
         next: safeDestination(input.next),
         expires: Date.now() + contextLifetime * 1000,
+        terms: input.intent === "signup" ? input.termsVersion : undefined,
       } satisfies GoogleContext),
       { ...authCookieOptions, maxAge: contextLifetime },
     );
@@ -156,6 +160,16 @@ export async function finishGoogleSignIn(url: URL) {
       // Do not strand a signed-in customer behind an unusable dashboard.
       await db.auth.signOut({ scope: "local" });
       throw error;
+    }
+    if (context.intent === "signup" && typeof context.terms === "string") {
+      try {
+        await recordTermsAcceptance(data.user.id, context.terms, "google_signup");
+      } catch (failure) {
+        // Onboarding remains incomplete and asks for acceptance again.
+        console.error("Unable to record Google signup terms acceptance", {
+          type: failure instanceof Error ? failure.message : "UnknownError",
+        });
+      }
     }
     return new URL(context.next, siteUrl());
   } catch (error) {
