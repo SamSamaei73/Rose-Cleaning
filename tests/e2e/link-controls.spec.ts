@@ -51,6 +51,8 @@ for (const width of [1440, 390]) {
           overflow: document.documentElement.scrollWidth > innerWidth,
           underlined: anchors
             .filter((a) =>
+              // Inline copy links are intentionally recognisable as links.
+              !a.classList.contains("text-link") &&
               getComputedStyle(a).textDecorationLine.includes("underline"),
             )
             .map((a) => a.textContent),
