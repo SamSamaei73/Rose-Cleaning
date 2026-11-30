@@ -166,7 +166,8 @@ export async function supportGet(request: Request, path: string) {
     .order("created_at", { ascending: false })
     .limit(100);
   const before = url.searchParams.get("before");
-  if (before) query = query.lt("created_at", z.iso.datetime().parse(before));
+  if (before)
+    query = query.lt("created_at", z.iso.datetime({ offset: true }).parse(before));
   const result = await query;
   dbError(result.error);
   return {
