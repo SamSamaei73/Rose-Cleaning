@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { TermsConsent, termsRequiredMessage } from "./terms-consent";
 import { CalendarDays, Sparkles } from "lucide-react";
 import { Brand } from "./brand";
-import { CleaningCompanion } from "./cleaning-companion";
+import { LoginCleaningScene } from "./login-cleaning-scene";
 import { PasswordInput } from "./password-input";
 import styles from "./auth-experience.module.css";
 import { api, ActionButton, Message } from "./ui";
@@ -542,7 +542,7 @@ export function AuthForm({
             </p>
           )}
         </div>
-        {isEntry && <CleaningCompanion />}
+        {isEntry && <LoginCleaningScene />}
       </div>
     </div>
   );

@@ -45,105 +45,32 @@ for (const width of [1440, 1024, 768, 390, 320]) {
   });
 }
 
-test("the real 3D cleaner animates, pauses, resumes and respects reduced motion", async ({
-  page,
-}) => {
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  page.on("console", (message) => {
-    if (message.type() === "error") errors.push(message.text());
-  });
-  await page.setViewportSize({ width: 1440, height: 1100 });
-  await page.goto("/login");
-  const scene = page.locator("[data-cleaning-scene]");
-  const renderer = scene.locator("[data-cleaner-renderer]");
-  const canvas = renderer.locator("canvas");
-  await expect(renderer).toHaveAttribute("data-cleaner-renderer", "webgl", {
-    timeout: 30000,
-  });
-  await expect(canvas).toHaveAttribute("data-animating", "true");
-  const started = Date.now();
-  const firstFrame = Number(await canvas.getAttribute("data-frame"));
-  await page.waitForTimeout(1050);
-  const frameCount =
-    Number(await canvas.getAttribute("data-frame")) - firstFrame;
-  expect(frameCount).toBeGreaterThan(0);
-  expect(frameCount).toBeLessThanOrEqual(
-    Math.ceil(((Date.now() - started) / 1000) * 31),
-  );
-  await page.setViewportSize({ width: 1440, height: 600 });
-  await page.locator(".footer-bottom").scrollIntoViewIfNeeded();
-  await expect(canvas).toHaveAttribute("data-animating", "false");
-  await scene.scrollIntoViewIfNeeded();
-  await expect(canvas).toHaveAttribute("data-animating", "true");
-  const initial = await canvas.getAttribute("data-frame");
-  await expect.poll(() => canvas.getAttribute("data-frame")).not.toBe(initial);
-  await page.getByRole("button", { name: "Pause animation" }).click();
-  await expect(canvas).toHaveAttribute("data-animating", "false");
-  const pausedFrame = await canvas.getAttribute("data-frame");
-  await page.waitForTimeout(200);
-  expect(await canvas.getAttribute("data-frame")).toBe(pausedFrame);
-  await page.getByRole("button", { name: "Play animation" }).click();
-  await expect(canvas).toHaveAttribute("data-animating", "true");
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect(canvas).toHaveAttribute("data-animating", "false");
-  await expect(
-    page.getByRole("button", { name: "Pause animation" }),
-  ).toBeHidden();
-  await expect(
-    page.getByRole("heading", { name: "Log in", exact: true }),
-  ).toBeVisible();
-  expect(errors).toEqual([]);
-});
+for (const route of ["/login", "/signup"]) {
+  test(`${route} plays the vacuuming scene once and respects reduced motion`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const mediaRequests: string[] = [];
+    page.on("request", (request) => {
+      if (/vacuum\.(webm|mp4)$/.test(request.url())) mediaRequests.push(request.url());
+    });
 
-test("WebGL failure uses the matching rendered 3D animation and keeps forms usable", async ({
-  page,
-}) => {
-  await page.addInitScript(() => {
-    const original = HTMLCanvasElement.prototype.getContext;
-    HTMLCanvasElement.prototype.getContext = function (
-      this: HTMLCanvasElement,
-      type: string,
-      ...args: unknown[]
-    ) {
-      if (type === "webgl2") return null;
-      return Reflect.apply(original, this, [type, ...args]);
-    } as typeof original;
+    await page.goto(route);
+    const scene = page.locator("[data-cleaning-scene]");
+    const video = scene.locator("video");
+    await scene.scrollIntoViewIfNeeded();
+    await expect(video).toHaveCSS("opacity", "0");
+    await expect(video.locator("..")).toHaveCSS("background-image", /vacuum\.webp/);
+    await expect(scene.locator("canvas")).toHaveCount(0);
+    expect(mediaRequests).toEqual([]);
+
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await expect(video).toHaveCSS("opacity", "1");
+    await expect.poll(() => video.evaluate((player) => (player as HTMLVideoElement).ended), {
+      timeout: 15000,
+    }).toBe(true);
+    expect(await video.evaluate((player) => (player as HTMLVideoElement).loop)).toBe(false);
+    await expect(page.getByLabel("Email address", { exact: true })).toBeVisible();
   });
-  await page.setViewportSize({ width: 1440, height: 1100 });
-  await page.goto("/login");
-  await expect(
-    page.locator("[data-cleaning-scene] [data-cleaner-renderer]"),
-  ).toHaveAttribute("data-cleaner-renderer", "fallback");
-  await expect(
-    page.getByRole("button", { name: "Explore the customer demo" }),
-  ).toBeEnabled();
-  const video = page.locator("[data-cleaning-scene] video");
-  await expect(video).toHaveAttribute("data-ready", "true");
-  await expect
-    .poll(() =>
-      video.evaluate((element) => (element as HTMLVideoElement).paused),
-    )
-    .toBe(false);
-  await page.getByRole("button", { name: "Pause animation" }).click();
-  await expect
-    .poll(() =>
-      video.evaluate((element) => (element as HTMLVideoElement).paused),
-    )
-    .toBe(true);
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect(video).toBeHidden();
-  await expect(
-    page.locator('[data-cleaning-scene] img[src$="companion.webp"]'),
-  ).toBeVisible();
-  await expect
-    .poll(() =>
-      page
-        .locator('[data-cleaning-scene] img[src$="companion.webp"]')
-        .evaluate((element) => (element as HTMLImageElement).naturalWidth),
-    )
-    .toBeGreaterThan(0);
-});
+}
 
 test("larger typography does not overflow public pages or account navigation on mobile", async ({
   page,
