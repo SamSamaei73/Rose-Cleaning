@@ -64,8 +64,8 @@ export function Approach() {
           "Tell us your priorities. We’ll agree the scope and complete price before confirming.",
         ],
         [
-          "Clear updates, all in one place",
-          "Keep track of your request, review alternatives and see confirmed visits in your account.",
+          "Updates from the Rose team",
+          "Rose will follow up about availability, discuss any alternatives and confirm your visit with you.",
         ],
       ].map(([title, text], i) => (
         <details key={title} open={i === 0}>

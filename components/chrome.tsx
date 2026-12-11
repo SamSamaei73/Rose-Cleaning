@@ -8,7 +8,7 @@ import { ActionButton } from "./ui";
 import { brand } from "@/lib/brand";
 import { getSession } from "@/lib/server/auth";
 import { isDemo } from "@/lib/server/config";
-import { customerEntryHref } from "@/lib/navigation";
+import { customerEntryHref, hidePublicSignIn } from "@/lib/navigation";
 import type { Session } from "@/lib/types";
 export function DemoBar() {
   if (!isDemo()) return null;
@@ -86,18 +86,20 @@ function HeaderFrame({ session }: { session: Session | null }) {
           <a href={brand.phoneHref} className="header-contact">
             {brand.phone}
           </a>
-          <Link
-            className="header-login"
-            href={
-              session
-                ? session.role !== "customer"
-                  ? "/admin"
-                  : "/dashboard"
-                : customerEntryHref(false)
-            }
-          >
-            {session ? "Dashboard" : "Login"}
-          </Link>
+          {(session || !hidePublicSignIn) && (
+            <Link
+              className="header-login"
+              href={
+                session
+                  ? session.role !== "customer"
+                    ? "/admin"
+                    : "/dashboard"
+                  : customerEntryHref(false)
+              }
+            >
+              {session ? "Dashboard" : "Login"}
+            </Link>
+          )}
         </div>
       </div>
     </HeaderShell>
@@ -121,7 +123,7 @@ export function Footer() {
           <Link href="/services">Our cleaning services</Link>
           <Link href="/about">About us</Link>
           <Link href="/office-quote">Office cleaning</Link>
-          <Link href="/book">Request a clean</Link>
+          <Link href={hidePublicSignIn ? "/contact" : "/book"}>Request a clean</Link>
         </div>
         <div className="footer-links">
           <h3>Here to help</h3>
@@ -130,8 +132,12 @@ export function Footer() {
           <a href={`mailto:${brand.email}`}>{brand.email}</a>
           <a href={brand.website}>{brand.websiteLabel}</a>
           <Link href="/contact">Contact the team</Link>
-          <Link href="/dashboard">Your account</Link>
-          <Link href="/admin/login">Staff sign in</Link>
+          {!hidePublicSignIn && (
+            <>
+              <Link href="/dashboard">Your account</Link>
+              <Link href="/admin/login">Staff sign in</Link>
+            </>
+          )}
         </div>
         <div className="footer-links">
           <h3>The details</h3>

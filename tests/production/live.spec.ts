@@ -26,13 +26,16 @@ test("02 HTTPS and canonical redirects", async ({ request }) => {
   }
 });
 
-test("03 homepage account entry preserves the destination", async ({ page }) => {
+test("03 visitors can request cleaning without signing in", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Clean spaces Better every day" })).toBeVisible();
-  await expect(page.locator(".header-login")).toHaveAttribute("href", "/login?next=%2Fdashboard");
+  await expect(page.locator('a[href^="/login"], a[href^="/dashboard"], a[href="/admin/login"]')).toHaveCount(0);
   await page.locator(".hero").getByRole("link", { name: "Request Cleaning", exact: true }).click();
-  await expect(page).toHaveURL(/\/login\?next=%2Fdashboard$/);
-  await expect(page.getByRole("heading", { name: "Log in", exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/contact$/);
+  await expect(page.getByLabel("Email address", { exact: true })).toBeVisible();
+  await page.goto("/book?service=deep");
+  await expect(page).toHaveURL(/\/contact\?service=deep$/);
+  await expect(page.getByLabel("Service", { exact: true })).toHaveValue("deep");
 });
 
 test("04 public navigation and About content", async ({ page }) => {
@@ -55,7 +58,7 @@ test("05 all service collections retain destinations and photographs", async ({ 
     for (const service of serviceCatalogue.filter(s => s.category === category.id)) {
       await explorer.getByRole("button", { name: new RegExp(service.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) }).click();
       await page.mouse.move(0, 0);
-      await expect(explorer.getByRole("link", { name: `Request: ${service.name}`, exact: true })).toHaveAttribute("href", `/login?next=${encodeURIComponent(`/dashboard?service=${service.id}`)}`);
+      await expect(explorer.getByRole("link", { name: `Request: ${service.name}`, exact: true })).toHaveAttribute("href", `/contact?service=${encodeURIComponent(service.id)}`);
       const photo = explorer.getByRole("img", { name: service.alt, exact: true });
       await photo.scrollIntoViewIfNeeded();
       await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBeTruthy();
