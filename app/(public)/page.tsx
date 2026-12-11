@@ -26,8 +26,8 @@ const faqs = [
     "Rose serves London. Include your postcode so we can check your location; exact service areas are still being confirmed.",
   ],
   [
-    "Is an account free?",
-    "Yes. Registration is free; cleaning services are paid. No payment is collected through this website at this stage.",
+    "When do I pay for my clean?",
+    "Rose confirms the price with you before your visit. No payment is taken on this website.",
   ],
 ];
 export default async function Home() {

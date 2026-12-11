@@ -33,7 +33,7 @@ const processSteps = [
   },
   {
     title: "Make it your own",
-    text: "Request your preferred date and arrival window. Review the details and estimate before sending your request.",
+    text: "Tell us your preferred date and arrival window. Rose will review your details and agree the price with you.",
     image: "one-off.webp",
     alt: "A person mopping a wooden floor beside a yellow bucket",
   },

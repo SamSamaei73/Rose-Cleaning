@@ -63,6 +63,7 @@ jobs:
           test -n "$SUPABASE_KEY" || { echo 'Set NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in repository variables.'; exit 1; }
       - name: Build the Linux production artifact
         env:
+          NEXT_PUBLIC_HIDE_SIGN_IN: "true"
           ROSE_BUILD_TARGET: cpanel
           APP_MODE: connected
           NEXT_PUBLIC_SITE_URL: https://rosecleaning.uk

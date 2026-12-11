@@ -6,7 +6,7 @@ import { customerEntryHref } from "@/lib/navigation";
 export const metadata = {
   title: "Our cleaning services",
   description:
-    "Explore Rose's home, office, specialist, outdoor and vehicle cleaning services in London. Sign in to request a service from your dashboard.",
+    "Explore Rose's home, office, specialist, outdoor and vehicle cleaning services in London. Ask Rose about availability and pricing for your clean.",
 };
 export default async function Services() {
   const signedIn = Boolean(await getSession());
